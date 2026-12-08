@@ -2642,3 +2642,44 @@ fn no_camera_offers_add_photos() {
         h.render().unwrap().save(out.join(name)).unwrap();
     }
 }
+
+/// A language whose recogniser is not downloaded: the list says it
+/// downloads, and the Text card says what is missing with the button to
+/// get it.
+#[test]
+fn a_language_that_needs_a_download_says_so() {
+    let _serial = serial();
+    let root = tempfile::tempdir().unwrap();
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/screenshots");
+    std::fs::create_dir_all(&out).unwrap();
+    // An empty data folder: nothing downloaded.
+    let before = std::env::var_os("XDG_DATA_HOME");
+    // SAFETY: the screenshot tests run one at a time (serial()).
+    unsafe { std::env::set_var("XDG_DATA_HOME", root.path().join("data")) };
+    let config = AppConfig {
+        fake_camera: true,
+        fake_still: None,
+        projects_root: root.path().join("p"),
+        config_dir: root.path().join("config"),
+        scan_button: false,
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_theme(egui::Theme::Light)
+        .build_eframe(|cc| PageLifterApp::new(cc, config));
+    h.state_mut().theme = ThemePref::Light;
+    h.state_mut().read_text = true;
+    h.state_mut().language = pagelifter_ocr::Language::Korean;
+    open_card(&mut h, "Text");
+    h.get_by_label_contains("Korean text needs the Korean reader");
+    h.get_by_label("Download the Korean reader (13 MB)");
+    h.render()
+        .unwrap()
+        .save(out.join("62-language-download-light.png"))
+        .unwrap();
+    match before {
+        // SAFETY: as above.
+        Some(v) => unsafe { std::env::set_var("XDG_DATA_HOME", v) },
+        None => unsafe { std::env::remove_var("XDG_DATA_HOME") },
+    }
+}

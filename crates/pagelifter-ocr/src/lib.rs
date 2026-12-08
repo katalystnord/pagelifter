@@ -267,6 +267,9 @@ pub struct Reader {
     rec: Session,
     /// Output class → character; index 0 is the CTC blank.
     chars: Vec<String>,
+    /// The recogniser for another script, while its language is chosen:
+    /// its name, model and dictionary (used in place of `rec`/`chars`).
+    other: Option<(&'static str, Session, Vec<String>)>,
     /// Classes the decoder may choose (blank always allowed).
     allowed: Vec<bool>,
     language: Language,
@@ -304,12 +307,65 @@ pub enum Language {
     Czech,
     Chinese,
     Japanese,
+    Russian,
+    Ukrainian,
+    Belarusian,
+    Bulgarian,
+    Serbian,
+    Korean,
     /// No limit: every character the recogniser knows.
     Any,
 }
 
+/// A recogniser for a script the main one lacks, downloaded when a language
+/// needs it (PP-OCRv5, Apache-2.0; see models/pp-ocrv6/NOTICE).
+pub struct Script {
+    pub name: &'static str,
+    pub url: &'static str,
+    pub sha256: &'static str,
+    pub bytes: u64,
+    file: &'static str,
+    /// Its dictionary, as code points (index 0 = CTC blank).
+    chars: &'static str,
+}
+
+/// Russian, Ukrainian, Belarusian, Bulgarian, Serbian and the other Cyrillic
+/// languages (measured 2026-12-08: Ukrainian ї read right, where the East
+/// Slavic model read й).
+pub const CYRILLIC: Script = Script {
+    name: "Cyrillic",
+    url: "https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx/resolve/\
+          2cef88145434beb8afa9dd82d77d799eb1ad7b29/inference.onnx",
+    sha256: "5371ee1ddaa7983cc62d0818d99e982b6804638c85e4f960d59a574094e172e5",
+    bytes: 8_048_799,
+    file: "cyrillic_PP-OCRv5_mobile_rec.onnx",
+    chars: include_str!("../../../models/pp-ocrv6/cyrillic-chars.json"),
+};
+
+pub const KOREAN: Script = Script {
+    name: "Korean",
+    url: "https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx/resolve/\
+          5c6f574b8e2230adf4287b33e736d71b9fabd28e/inference.onnx",
+    sha256: "92f0b7785e64fc9090106a241cf4c1eb97472824558272751b88a2a4476d3a08",
+    bytes: 13_418_787,
+    file: "korean_PP-OCRv5_mobile_rec.onnx",
+    chars: include_str!("../../../models/pp-ocrv6/korean-chars.json"),
+};
+
+impl Script {
+    /// Where it is kept once downloaded (the user's data folder).
+    pub fn path(&self) -> Option<std::path::PathBuf> {
+        directories::ProjectDirs::from("", "", "PageLifter")
+            .map(|d| d.data_dir().join("models").join(self.file))
+    }
+
+    pub fn downloaded(&self) -> bool {
+        self.path().is_some_and(|p| p.exists())
+    }
+}
+
 impl Language {
-    pub const ALL: [Language; 17] = [
+    pub const ALL: [Language; 23] = [
         Language::Swedish,
         Language::English,
         Language::Danish,
@@ -326,6 +382,12 @@ impl Language {
         Language::Czech,
         Language::Chinese,
         Language::Japanese,
+        Language::Russian,
+        Language::Ukrainian,
+        Language::Belarusian,
+        Language::Bulgarian,
+        Language::Serbian,
+        Language::Korean,
         Language::Any,
     ];
 
@@ -347,6 +409,12 @@ impl Language {
             Language::Czech => "Czech",
             Language::Chinese => "Chinese",
             Language::Japanese => "Japanese",
+            Language::Russian => "Russian",
+            Language::Ukrainian => "Ukrainian",
+            Language::Belarusian => "Belarusian",
+            Language::Bulgarian => "Bulgarian",
+            Language::Serbian => "Serbian (Cyrillic)",
+            Language::Korean => "Korean",
             Language::Any => "Any (no limit)",
         }
     }
@@ -368,7 +436,15 @@ impl Language {
             Language::Portuguese => "áâãàçéêíóôõúüÁÂÃÀÇÉÊÍÓÔÕÚÜ",
             Language::Polish => "ąćęłńóśźżĄĆĘŁŃÓŚŹŻ",
             Language::Czech => "áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ",
-            Language::Chinese | Language::Japanese | Language::Any => "",
+            Language::Chinese
+            | Language::Japanese
+            | Language::Russian
+            | Language::Ukrainian
+            | Language::Belarusian
+            | Language::Bulgarian
+            | Language::Serbian
+            | Language::Korean
+            | Language::Any => "",
         }
     }
 
@@ -387,8 +463,29 @@ impl Language {
                 Language::Any => true,
                 Language::Chinese => cjk(c),
                 Language::Japanese => cjk(c) || kana(c),
+                Language::Russian
+                | Language::Ukrainian
+                | Language::Belarusian
+                | Language::Bulgarian
+                | Language::Serbian => matches!(c, '\u{0400}'..='\u{04FF}' | '№'),
+                Language::Korean => matches!(c,
+                    '\u{AC00}'..='\u{D7AF}' | '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}'
+                    | '\u{3000}'..='\u{303F}'),
                 _ => false,
             }
+    }
+
+    /// The recogniser this language needs beyond the main one.
+    pub fn script(self) -> Option<&'static Script> {
+        match self {
+            Language::Russian
+            | Language::Ukrainian
+            | Language::Belarusian
+            | Language::Bulgarian
+            | Language::Serbian => Some(&CYRILLIC),
+            Language::Korean => Some(&KOREAN),
+            _ => None,
+        }
     }
 
     /// Every character the language names outright (for the dictionary test).
@@ -406,10 +503,25 @@ impl Reader {
             let p = dir.join(name);
             session(&env, &p)
         };
-        let cps: Vec<u32> = serde_json::from_slice(
-            &std::fs::read(dir.join("rec-chars.json")).context("rec-chars.json")?,
-        )?;
-        let chars: Vec<String> = cps
+        let chars =
+            Self::chars_of(&std::fs::read(dir.join("rec-chars.json")).context("rec-chars.json")?)?;
+        let language = Language::Swedish;
+        let allowed = Self::mask(&chars, language);
+        Ok(Self {
+            allowed,
+            language,
+            det: session("det.onnx")?,
+            rec: session("rec.onnx")?,
+            _env: env,
+            chars,
+            other: None,
+        })
+    }
+
+    /// A dictionary file (code points) as output class → character.
+    fn chars_of(json: &[u8]) -> Result<Vec<String>> {
+        let cps: Vec<u32> = serde_json::from_slice(json)?;
+        Ok(cps
             .iter()
             .map(|&c| match c {
                 0 => String::new(),
@@ -420,17 +532,7 @@ impl Reader {
                 0x212B => "Å".into(),
                 c => char::from_u32(c).map(String::from).unwrap_or_default(),
             })
-            .collect();
-        let language = Language::Swedish;
-        let allowed = Self::mask(&chars, language);
-        Ok(Self {
-            allowed,
-            language,
-            det: session("det.onnx")?,
-            rec: session("rec.onnx")?,
-            _env: env,
-            chars,
-        })
+            .collect())
     }
 
     fn mask(chars: &[String], a: Language) -> Vec<bool> {
@@ -446,9 +548,28 @@ impl Reader {
     }
 
     /// The language to read (default Swedish): limits the characters output.
-    pub fn set_language(&mut self, a: Language) {
+    /// A language of another script reads with its own recogniser, which
+    /// must have been downloaded ([`Script::path`]).
+    pub fn set_language(&mut self, a: Language) -> Result<()> {
+        match a.script() {
+            None => self.other = None,
+            Some(s) if self.other.as_ref().is_some_and(|o| o.0 == s.name) => {}
+            Some(s) => {
+                let p = s.path().filter(|p| p.exists()).with_context(|| {
+                    format!(
+                        "{} needs the {} text recogniser: download it in the Text card",
+                        a.label(),
+                        s.name
+                    )
+                })?;
+                let sess = session(&self._env, &p)?;
+                self.other = Some((s.name, sess, Self::chars_of(s.chars.as_bytes())?));
+            }
+        }
         self.language = a;
-        self.allowed = Self::mask(&self.chars, a);
+        let chars = self.other.as_ref().map_or(&self.chars, |o| &o.2);
+        self.allowed = Self::mask(chars, a);
+        Ok(())
     }
 
     /// The models shipped in the repository (`models/pp-ocrv6`), or the
@@ -748,7 +869,11 @@ impl Reader {
             }
         }
         let input = Tensor::from_array(([1usize, 3, REC_HEIGHT, big_w], t))?;
-        let out = self.rec.run(ort::inputs![input])?;
+        let (rec, chars) = match self.other.as_mut() {
+            Some((_, r, c)) => (r, &*c),
+            None => (&mut self.rec, &self.chars),
+        };
+        let out = rec.run(ort::inputs![input])?;
         let (shape, probs) = out[0].try_extract_tensor::<f32>()?;
         let (steps, classes) = (shape[1] as usize, shape[2] as usize);
         let mut picked = Vec::new();
@@ -763,7 +888,7 @@ impl Reader {
                 .unwrap();
             if best != prev && best != 0 {
                 picked.push(Picked {
-                    ch: self.chars.get(best).cloned().unwrap_or_default(),
+                    ch: chars.get(best).cloned().unwrap_or_default(),
                     p: bv,
                     t: i,
                 });

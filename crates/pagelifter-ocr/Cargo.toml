@@ -12,4 +12,5 @@ image.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 log.workspace = true
+directories.workspace = true
 ort = { version = "=2.0.0-rc.15", features = ["webgpu"] }

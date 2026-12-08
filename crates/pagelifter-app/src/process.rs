@@ -883,7 +883,14 @@ fn run(
         pages: Arc::new(processed.clone()),
         previews: shown,
     });
-    if !job.read_text {
+    // A language whose recogniser is not downloaded yet: the pages are
+    // made, the text is read once it is (the Text card offers it).
+    let read = job.read_text
+        && job
+            .language
+            .script()
+            .is_none_or(pagelifter_ocr::Script::downloaded);
+    if !read {
         let texts: Vec<PageText> = images
             .iter()
             .map(|p| PageText {
@@ -899,7 +906,7 @@ fn run(
         .get_or_insert_with(|| Reader::load(&Reader::default_dir()).map_err(|e| format!("{e:#}")))
         .as_mut()
         .map_err(|e| format!("text reader not available: {e}"))?;
-    r.set_language(job.language);
+    r.set_language(job.language).map_err(|e| format!("{e:#}"))?;
     let texts = images
         .iter()
         .map(|p| r.read(p).map_err(|e| format!("{e:#}")))

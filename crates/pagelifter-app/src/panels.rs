@@ -236,7 +236,13 @@ impl PageLifterApp {
             .selected_text(self.language.label())
             .show_ui(ui, |ui| {
                 for l in pagelifter_ocr::Language::ALL {
-                    ui.selectable_value(&mut self.language, l, l.label());
+                    let name = match l.script() {
+                        Some(s) if !s.downloaded() => {
+                            format!("{} (downloads {:.0} MB)", l.label(), s.bytes as f32 / 1e6)
+                        }
+                        _ => l.label().to_string(),
+                    };
+                    ui.selectable_value(&mut self.language, l, name);
                 }
             })
             .response
@@ -248,6 +254,64 @@ impl PageLifterApp {
             );
         if self.language != before {
             self.requeue_all();
+        }
+    }
+
+    /// A language whose script needs its own recogniser: until it is
+    /// downloaded, what is missing and the button to get it, then the
+    /// download's progress.
+    pub(crate) fn script_download_ui(&mut self, ui: &mut egui::Ui) {
+        let Some(script) = self.language.script() else {
+            return;
+        };
+        if script.downloaded() {
+            return;
+        }
+        let pal = Palette::for_dark_mode(ui.visuals().dark_mode);
+        let mb = script.bytes as f32 / 1e6;
+        match self.script_dl.as_ref().map(|d| (d.clone(), d.ended())) {
+            Some((d, None)) => {
+                ui.horizontal(|ui| {
+                    ui.add(
+                        egui::ProgressBar::new(d.fraction())
+                            .desired_width(160.0)
+                            .show_percentage(),
+                    );
+                    ui.label(format!("Downloading the {} reader…", script.name));
+                    if ui.button("Stop").clicked() {
+                        d.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                    }
+                });
+            }
+            ended => {
+                ui.label(
+                    RichText::new(format!(
+                        "{} text needs the {} reader, which is not downloaded yet. \
+                         Until then the pages are made without their text.",
+                        self.language.label(),
+                        script.name
+                    ))
+                    .color(pal.busy),
+                );
+                if let Some((_, Some(Err(e)))) = &ended {
+                    ui.label(RichText::new(e).color(pal.error).small());
+                }
+                if ui
+                    .button(format!("Download the {} reader ({mb:.0} MB)", script.name))
+                    .on_hover_text(format!(
+                        "PaddleOCR's {} text recogniser (PP-OCRv5, Apache-2.0) from Hugging \
+                         Face, the version tested, checked before use, and kept in your data \
+                         folder. Then every page's text is read with it.",
+                        script.name
+                    ))
+                    .clicked()
+                {
+                    self.script_dl = Some(crate::lama::start_spec(
+                        crate::lama::Spec::script(script),
+                        ui.ctx().clone(),
+                    ));
+                }
+            }
         }
     }
 
@@ -1868,6 +1932,7 @@ impl PageLifterApp {
                     ui.horizontal(|ui| {
                         self.language_picker(ui, "language");
                     });
+                    self.script_download_ui(ui);
                 });
                 ui.label(
                     RichText::new(if self.read_text {

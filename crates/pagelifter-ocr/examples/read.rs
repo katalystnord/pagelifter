@@ -7,7 +7,10 @@ fn main() -> anyhow::Result<()> {
     let t = std::time::Instant::now();
     let mut r = Reader::load(&Reader::default_dir())?;
     if std::env::var_os("PL_ENGLISH").is_some() {
-        r.set_language(pagelifter_ocr::Language::English);
+        r.set_language(pagelifter_ocr::Language::English)?;
+    }
+    if std::env::var_os("PL_ANY").is_some() {
+        r.set_language(pagelifter_ocr::Language::Any)?;
     }
     eprintln!("load {:.2?}", t.elapsed());
     let t = std::time::Instant::now();

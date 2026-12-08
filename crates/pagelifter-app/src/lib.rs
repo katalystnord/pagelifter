@@ -431,6 +431,8 @@ pub struct PageLifterApp {
     adjust_rx: Option<Receiver<(AdjustKey, Look, Vec<egui::ColorImage>)>>,
     /// LaMa being downloaded (or failed to be).
     lama_dl: Option<Arc<lama::Download>>,
+    /// A text recogniser for another script being downloaded.
+    script_dl: Option<Arc<lama::Download>>,
     canvas_rect: Rect,
     /// Original view: the page outline's handles shown, to correct it.
     pub outline_edit: bool,
@@ -641,6 +643,7 @@ impl PageLifterApp {
             adjust_preview: None,
             adjust_rx: None,
             lama_dl: None,
+            script_dl: None,
             canvas_rect: Rect::NOTHING,
             outline_edit: false,
             outline_edit_of: None,
@@ -730,6 +733,15 @@ impl PageLifterApp {
             .is_some_and(|d| matches!(d.ended(), Some(Ok(()))))
         {
             self.lama_dl = None;
+            self.requeue_all();
+        }
+        // A text recogniser downloaded: the text is read with it.
+        if self
+            .script_dl
+            .as_ref()
+            .is_some_and(|d| matches!(d.ended(), Some(Ok(()))))
+        {
+            self.script_dl = None;
             self.requeue_all();
         }
         self.poll_calibration();

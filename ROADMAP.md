@@ -720,9 +720,18 @@ book-wide consistent size and margins.
 - [x] **Drag and drop in All pages** (2026-12-06, David's backlog). Drag a
       shot (or the selection, as one block) to its place; a bar marks the
       drop and a label says what moves. The hint line says "Drag: move".
-- [ ] **Download more languages** — Cyrillic, Arabic and Korean (Greek only
-      in part) are not in PP-OCRv6's dictionary: they need another
-      recogniser, fetched when chosen (check its licence first).
+- [x] **Cyrillic and Korean** (2026-12-08): PaddlePaddle's own PP-OCRv5
+      mobile recognisers (Apache-2.0, HF PaddlePaddle/*_rec_onnx, revisions
+      pinned, SHA-256 checked), downloaded on choosing Russian, Ukrainian,
+      Belarusian, Bulgarian, Serbian or Korean (8 / 13 MB, data folder);
+      dictionaries in models/pp-ocrv6/*-chars.json. Same input as ours (48 px
+      high, BGR). The wider Cyrillic model, not the East Slavic one: that read
+      Ukrainian ї as й. Rendered-text tests: exact for ru/uk/bg/sr; Korean
+      drops spaces after punctuation.
+- [ ] Arabic (and Persian, Urdu): the recogniser reads, but its output runs
+      in visual order (reversed) and dropped the number 467 on a rendered
+      line: needs right-to-left handling and a check on real print.
+- [ ] Greek: in PaddleOCR's PP-OCRv5 Greek recogniser (el) — same route.
 - [x] **Cot glow painted out too** (2026-12-06, David: orange smears after
       cot removal on 0018/0021). Cause: the yellow cot throws orange light
       on the page beside it, outside SAM's mask; MI-GAN carried it into its
