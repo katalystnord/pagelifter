@@ -318,6 +318,8 @@ pub struct PageLifterApp {
     import_rx: Option<Receiver<import::ImportMsg>>,
     import_count: (usize, usize),
     import_failed: Vec<String>,
+    /// Said when the photos are added: HEIC ones left out.
+    import_heic: Option<String>,
     stills: Receiver<DecodedStill>,
 
     pub view: View,
@@ -560,6 +562,7 @@ impl PageLifterApp {
             import_rx: None,
             import_count: (0, 0),
             import_failed: Vec::new(),
+            import_heic: None,
             stills,
             view: View::default(),
             mode: CentreMode::Live,

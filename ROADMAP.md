@@ -376,7 +376,9 @@ correction of every automatic step (visible, not hidden).
 - [ ] Paper the same colour and brightness as the table (white paper on a
       white table, grey on grey): needs the page's edge itself (gradients,
       shadow line), not its colour.
-- [ ] HEIC (iPhone's default) photos: not read yet.
+- [ ] HEIC (iPhone's default) photos: not read yet (libheif is LGPL and a
+      native library on three systems). Until then Add photos says how many
+      were left out and how to get JPEGs (2026-12-08).
 - [x] **No camera** (2026-12-08): with none found, nothing is opened (it
       used to try the ScanMax and show its USB error); the live area says
       No camera found with an Add photos… button, the top bar's dot is grey,

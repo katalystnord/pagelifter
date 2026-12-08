@@ -2570,6 +2570,7 @@ fn photos_added_from_files() {
     spread.save(photos.join("IMG_10.jpg")).unwrap();
     spread.save(photos.join("IMG_9.png")).unwrap();
     std::fs::write(photos.join("notes.txt"), b"not a photo").unwrap();
+    std::fs::write(photos.join("IMG_11.HEIC"), b"not read yet").unwrap();
     let config = AppConfig {
         fake_camera: true,
         fake_still: None,
@@ -2592,7 +2593,7 @@ fn photos_added_from_files() {
     for _ in 0..3 {
         h.step();
     }
-    h.get_by_label_contains("Added 2 photos");
+    h.get_by_label_contains("Added 2 photos. 1 HEIC photo (an iPhone's own format)");
     h.render()
         .unwrap()
         .save(out.join("60-photos-added-light.png"))

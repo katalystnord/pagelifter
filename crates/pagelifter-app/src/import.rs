@@ -53,6 +53,27 @@ pub fn photos(paths: &[PathBuf]) -> Vec<PathBuf> {
     out
 }
 
+/// How many HEIC/HEIF photos are among `paths` (in folders too).
+fn heic_count(paths: &[PathBuf]) -> usize {
+    let is = |p: &Path| {
+        p.extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "heic" | "heif"))
+    };
+    paths
+        .iter()
+        .map(|p| {
+            if p.is_dir() {
+                std::fs::read_dir(p).map_or(0, |rd| {
+                    rd.filter_map(|e| e.ok()).filter(|e| is(&e.path())).count()
+                })
+            } else {
+                is(p) as usize
+            }
+        })
+        .sum()
+}
+
 fn is_photo(p: &Path) -> bool {
     p.extension()
         .and_then(|e| e.to_str())
@@ -221,13 +242,26 @@ impl PageLifterApp {
     /// Starts reading the photos among `paths`.
     pub fn start_import(&mut self, paths: &[std::path::PathBuf]) {
         let files = photos(paths);
+        let heic = heic_count(paths);
+        // HEIC (an iPhone's own format) is not read: say how to get JPEGs.
+        let heic_note = (heic > 0).then(|| {
+            format!(
+                "{heic} HEIC photo{} (an iPhone's own format) can't be read yet: export \
+                 them as JPEG, or set the iPhone to Settings → Camera → Formats → Most \
+                 Compatible.",
+                if heic == 1 { "" } else { "s" }
+            )
+        });
         if files.is_empty() {
-            self.notice = Some(format!(
-                "No photos there to add: PageLifter takes {} files.",
-                EXTENSIONS.join(", ")
-            ));
+            self.notice = Some(heic_note.unwrap_or_else(|| {
+                format!(
+                    "No photos there to add: PageLifter takes {} files.",
+                    EXTENSIONS.join(", ")
+                )
+            }));
             return;
         }
+        self.import_heic = heic_note;
         if self.import_rx.is_some() {
             self.notice = Some("Photos are still being added; add these when it is done.".into());
             return;
@@ -280,11 +314,18 @@ impl PageLifterApp {
                 ImportMsg::Done => {
                     self.import_rx = None;
                     let added = self.import_count.0 - self.import_failed.len();
+                    let heic = self
+                        .import_heic
+                        .take()
+                        .map_or(String::new(), |h| format!(" {h}"));
                     self.notice = Some(if self.import_failed.is_empty() {
-                        format!("Added {added} photo{}.", if added == 1 { "" } else { "s" })
+                        format!(
+                            "Added {added} photo{}.{heic}",
+                            if added == 1 { "" } else { "s" }
+                        )
                     } else {
                         format!(
-                            "Added {added} photo{}; {} could not be read: {}",
+                            "Added {added} photo{}; {} could not be read: {}.{heic}",
                             if added == 1 { "" } else { "s" },
                             self.import_failed.len(),
                             self.import_failed.join("; ")
