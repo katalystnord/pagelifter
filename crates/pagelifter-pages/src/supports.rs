@@ -229,7 +229,7 @@ fn clusters(px: &[[f32; 3]], k: usize) -> Vec<Model> {
 /// Skin-coloured regions that run off the photo (its border, or the part
 /// outside the camera's view): hands and arms. A hand printed on the page
 /// never reaches the edge of the photo. 0/1 per detection pixel.
-pub(crate) fn hands(rgb: &RgbImage, outside: &[u8]) -> Vec<u8> {
+pub(crate) fn hands(rgb: &RgbImage, outside: &[u8], surface: Option<&[u8]>) -> Vec<u8> {
     let (w, h) = (rgb.width() as usize, rgb.height() as usize);
     let raw = rgb.as_raw();
     let col = |i: usize| ycc(raw[i * 3..i * 3 + 3].try_into().unwrap());
@@ -238,8 +238,14 @@ pub(crate) fn hands(rgb: &RgbImage, outside: &[u8]) -> Vec<u8> {
     let skin: Vec<u8> = (0..w * h)
         .map(|i| {
             let [y, cb, cr] = col(i);
-            (cr > 136.0 && cb > 80.0 && cb < 130.0 && y > 20.0 && cr - 128.0 > (128.0 - cb) * 0.6)
-                as u8
+            // Not the surface the book lies on (a light wood table is
+            // skin-coloured, and runs off the photo all round).
+            (cr > 136.0
+                && cb > 80.0
+                && cb < 130.0
+                && y > 20.0
+                && cr - 128.0 > (128.0 - cb) * 0.6
+                && surface.is_none_or(|s| s[i] == 0)) as u8
         })
         .collect();
     // Specks out, then the pieces of a shaded hand joined.
@@ -292,6 +298,7 @@ pub(crate) fn find(
     holders: &[Holder],
     px_per_mm: f32,
     known: Option<&[u8]>,
+    surface: Option<&[u8]>,
 ) -> Found {
     let (w, h) = (rgb.width() as usize, rgb.height() as usize);
     let empty = Found {
@@ -302,7 +309,7 @@ pub(crate) fn find(
     // opening below, they would otherwise stay as paper and the page's
     // edges and tilt would follow the arm (2026-12-06 parity test, bare
     // hands both sides: the spread came out tilted 12°).
-    let hands: Vec<u8> = hands(rgb, outside)
+    let hands: Vec<u8> = hands(rgb, outside, surface)
         .iter()
         .zip(mask)
         .map(|(&a, &m)| a & m)

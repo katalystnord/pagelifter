@@ -338,8 +338,10 @@ pub fn detect_full(
     // dark photos printed to the page edge (2026-12-04 magazine: grass along
     // the right page's top) fell under Otsu's threshold and the edge was
     // traced at the start of the text instead.
-    let thr = mat_threshold(&small);
-    let found_mask = largest_component(&small, thr);
+    let (found_mask, surface) = match not_surface(&rgb, &outside) {
+        Some((m, s)) => (m, Some(s)),
+        None => (largest_component(&small, mat_threshold(&small)), None),
+    };
     // Fingers holding the book: found first, so that no edge is traced
     // along a finger.
     // Detection pixels per mm on the table.
@@ -371,6 +373,7 @@ pub fn detect_full(
         holders,
         det_px_per_mm,
         known.as_deref(),
+        surface.as_deref(),
     );
     let rest: Vec<u8> = found_mask
         .iter()
@@ -951,6 +954,120 @@ fn mat_threshold(g: &GrayImage) -> u8 {
     let mad = dev[dev.len() / 2] as u16;
     let thr = mat.saturating_add((mad * 6).clamp(14, 60) as u8);
     thr.min(otsu(g))
+}
+
+/// Median brightness of the frame's border above which the book lies on
+/// a light surface (a table, a sheet), not a dark mat (≈ 20–40).
+const LIGHT_SURFACE: u8 = 80;
+
+/// On a light or patterned surface, the paper as the largest region of
+/// colours not seen around the frame's border (`None` on a dark mat, where
+/// paper is simply brighter). The border's colours are counted in a
+/// coarse RGB histogram, spread to neighbouring bins so the surface's
+/// grain and shading are covered; a pixel whose colour is rare there is
+/// the book. Holes (print, pictures) are filled. Also the surface's own
+/// pixels (colours common around the border).
+fn not_surface(rgb: &RgbImage, outside: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
+    const B: usize = 16; // bins per channel
+    let (w, h) = (rgb.width() as usize, rgb.height() as usize);
+    let (bx, by) = ((w * 3 / 100).max(1), (h * 3 / 100).max(1));
+    let in_ring = |x: usize, y: usize| x < bx || y < by || x >= w - bx || y >= h - by;
+    let bin = |p: &image::Rgb<u8>| {
+        let q = |v: u8| v as usize * B / 256;
+        (q(p[0]) * B + q(p[1])) * B + q(p[2])
+    };
+    let mut lum: Vec<u8> = Vec::new();
+    let mut hist = vec![0f32; B * B * B];
+    let mut n = 0f32;
+    for (x, y, p) in rgb.enumerate_pixels() {
+        let (x, y) = (x as usize, y as usize);
+        if in_ring(x, y) && outside[y * w + x] == 0 {
+            lum.push(((p[0] as u16 * 3 + p[1] as u16 * 6 + p[2] as u16) / 10) as u8);
+            hist[bin(p)] += 1.0;
+            n += 1.0;
+        }
+    }
+    if lum.is_empty() {
+        return None;
+    }
+    lum.sort_unstable();
+    let level = lum[lum.len() / 2];
+    if level < LIGHT_SURFACE {
+        return None;
+    }
+    // Paper of a colour like the surface's differs in brightness: brighter
+    // than nearly all of it (white on a grey table) or darker (cream on a
+    // white one). Percentiles, not a spread about the median: a table lit
+    // from one side is a ramp, and paper sits inside a median ± k·MAD band.
+    let pct = |q: usize| lum[(lum.len() - 1) * q / 1000];
+    let (dark, bright) = (pct(5).saturating_sub(10), pct(995).saturating_add(10));
+    // Spread each bin over its 3×3×3 neighbours.
+    let mut seen = vec![0f32; B * B * B];
+    for r in 0..B {
+        for g in 0..B {
+            for b in 0..B {
+                let v = hist[(r * B + g) * B + b];
+                if v == 0.0 {
+                    continue;
+                }
+                for dr in r.saturating_sub(1)..=(r + 1).min(B - 1) {
+                    for dg in g.saturating_sub(1)..=(g + 1).min(B - 1) {
+                        for db in b.saturating_sub(1)..=(b + 1).min(B - 1) {
+                            seen[(dr * B + dg) * B + db] += v;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // A colour making up under 0.2 % of the border is not the surface.
+    let rare = n * 0.002;
+    let fg: Vec<u8> = rgb
+        .pixels()
+        .zip(outside)
+        .map(|(p, &o)| {
+            let y = ((p[0] as u16 * 3 + p[1] as u16 * 6 + p[2] as u16) / 10) as u8;
+            (o == 0 && (seen[bin(p)] < rare || y > bright || y < dark)) as u8 * 255
+        })
+        .collect();
+    let surface: Vec<u8> = fg.iter().map(|&v| (v == 0) as u8).collect();
+    let g = GrayImage::from_raw(w as u32, h as u32, fg)?;
+    let mut m = largest_component(&g, 127);
+    fill_holes(&mut m, w, h);
+    Some((m, surface))
+}
+
+/// Sets to 1 every 0 not connected to the image border through 0s.
+fn fill_holes(m: &mut [u8], w: usize, h: usize) {
+    let mut outer = vec![false; w * h];
+    let mut stack: Vec<usize> = (0..w * h)
+        .filter(|&i| {
+            let (x, y) = (i % w, i / w);
+            (x == 0 || y == 0 || x == w - 1 || y == h - 1) && m[i] == 0
+        })
+        .collect();
+    for &i in &stack {
+        outer[i] = true;
+    }
+    while let Some(p) = stack.pop() {
+        let (x, y) = (p % w, p / w);
+        for (ok, q) in [
+            (x > 0, p.wrapping_sub(1)),
+            (x + 1 < w, p + 1),
+            (y > 0, p.wrapping_sub(w)),
+            (y + 1 < h, p + w),
+        ] {
+            if ok && m[q] == 0 && !outer[q] {
+                outer[q] = true;
+                stack.push(q);
+            }
+        }
+    }
+    for (v, o) in m.iter_mut().zip(outer) {
+        if !o {
+            *v = 1;
+        }
+    }
 }
 
 /// Otsu's threshold on a grey image.
@@ -2171,6 +2288,61 @@ mod tests {
         let page = detect(&paper(1200, 1700), Layout::Auto, None).unwrap();
         assert_eq!(page.pages.len(), 1);
         assert!(page.spine.is_none());
+    }
+
+    /// A book on a light, patterned table (light wood: skin-coloured and
+    /// streaked) or on a mid-grey one lit from the side: the paper is
+    /// found, the table is not taken for a hand, and both pages come out.
+    #[test]
+    fn a_book_on_a_table_is_found() {
+        let wood = |x: u32, y: u32| {
+            let g = 12.0 * (x as f32 / 37.0 + 3.0 * (y as f32 / 400.0).sin()).sin();
+            image::Rgb([
+                (196.0 + g) as u8,
+                (160.0 + g * 0.8) as u8,
+                (118.0 + g * 0.6) as u8,
+            ])
+        };
+        let ramp = |x: u32, _y: u32| {
+            let v = (120.0 + 40.0 * x as f32 / 4000.0) as u8;
+            image::Rgb([v, v, v])
+        };
+        type Table<'a> = &'a dyn Fn(u32, u32) -> image::Rgb<u8>;
+        let tables: [(&str, Table); 3] = [
+            ("mat", &|_, _| image::Rgb([15, 15, 15])),
+            ("wood", &wood),
+            ("grey", &ramp),
+        ];
+        let mut on_mat: Option<Vec<(u32, u32)>> = None;
+        for (name, table) in tables {
+            let mut img = RgbImage::from_fn(4000, 3000, table);
+            for y in 650..2350 {
+                for x in 800..3200 {
+                    img.put_pixel(x, y, image::Rgb([228, 226, 218]));
+                }
+            }
+            for k in 0..24 {
+                let y = 760 + k * 60;
+                for x in (900..1900).chain(2100..3100) {
+                    for dy in 0..18 {
+                        img.put_pixel(x, y + dy, image::Rgb([40, 40, 40]));
+                    }
+                }
+            }
+            let s = detect(&img, Layout::Auto, None).unwrap();
+            assert_eq!(s.pages.len(), 2, "{name}");
+            assert!(s.angle_deg.abs() < 0.5, "{name}: tilted {}", s.angle_deg);
+            assert!(s.supports.is_empty(), "{name}: table taken for a hand");
+            let size: Vec<(u32, u32)> = s.pages.iter().map(|p| (p.width, p.height)).collect();
+            // The same pages as on the dark mat.
+            let mat = on_mat.get_or_insert(size.clone());
+            for (a, b) in size.iter().zip(mat.iter()) {
+                assert!(
+                    a.0.abs_diff(b.0) < 12 && a.1.abs_diff(b.1) < 12,
+                    "{name}: {size:?}, on the mat {mat:?}"
+                );
+            }
+        }
     }
 
     /// Automatic: a spread with one page held up toward the camera (far

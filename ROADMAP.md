@@ -366,8 +366,16 @@ correction of every automatic step (visible, not hidden).
       system's file dialog, rfd) or dropped on the window; name order with
       numbers counted; EXIF orientation applied (an upright JPEG kept byte
       for byte); each a shot (trigger Photo, uncalibrated), made like any.
-- [ ] Photos on a light or patterned background (a table, not the dark
-      mat): page finding assumes a dark surround. Needed for phone photos.
+- [x] **A book on a table** (2026-12-08): when the frame's border is light
+      (median ≥ 80), paper = the largest region of colours rare around the
+      border (16³ RGB histogram, spread ±1 bin), or brighter/darker than
+      nearly all of it (0.5/99.5 percentiles ± 10, so a side-lit ramp is
+      covered); the surface's own colours are never a hand (light wood is
+      skin-coloured). The dark-mat path is unchanged (22 shots identical).
+      Synthetic: wood, mid-grey ramp, blue cloth found as on the mat.
+- [ ] Paper the same colour and brightness as the table (white paper on a
+      white table, grey on grey): needs the page's edge itself (gradients,
+      shadow line), not its colour.
 - [ ] HEIC (iPhone's default) photos: not read yet.
 
 ## 3b. Book intelligence and voice
