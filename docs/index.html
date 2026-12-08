@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageLifter — flat pages from a curved book</title>
+<meta name="description" content="PageLifter is free, offline desktop software for book scanning with a document camera: it finds the pages, flattens their curve, paints out fingers, reads the text and writes a searchable PDF. Linux, GPL-3.0.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<style>
+:root {
+  --paper: #f5f4ef;
+  --panel: #fbfaf6;
+  --ink: #15171a;
+  --muted: #5d636a;
+  --faint: #8a9097;
+  --rule: #d8d5cb;
+  --grid-1: rgba(21, 23, 26, 0.035);
+  --grid-10: rgba(21, 23, 26, 0.075);
+  --accent: #c5391a;
+  --accent-soft: rgba(197, 57, 26, 0.10);
+  --shadow: 0 1px 0 rgba(0,0,0,.04), 0 10px 30px -18px rgba(0,0,0,.25);
+  --sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+:root[data-theme="dark"] {
+  --paper: #0f1113;
+  --panel: #16191c;
+  --ink: #e9e7e1;
+  --muted: #a0a6ad;
+  --faint: #6f767d;
+  --rule: #2a2f34;
+  --grid-1: rgba(233, 231, 225, 0.025);
+  --grid-10: rgba(233, 231, 225, 0.055);
+  --accent: #ff6a3d;
+  --accent-soft: rgba(255, 106, 61, 0.12);
+  --shadow: 0 1px 0 rgba(255,255,255,.03), 0 10px 30px -18px rgba(0,0,0,.8);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f1113;
+    --panel: #16191c;
+    --ink: #e9e7e1;
+    --muted: #a0a6ad;
+    --faint: #6f767d;
+    --rule: #2a2f34;
+    --grid-1: rgba(233, 231, 225, 0.025);
+    --grid-10: rgba(233, 231, 225, 0.055);
+    --accent: #ff6a3d;
+    --accent-soft: rgba(255, 106, 61, 0.12);
+    --shadow: 0 1px 0 rgba(255,255,255,.03), 0 10px 30px -18px rgba(0,0,0,.8);
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background-color: var(--paper);
+  /* The page-shape sheet: a millimetre grid, bold every centimetre. */
+  background-image:
+    linear-gradient(var(--grid-10) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-10) 1px, transparent 1px),
+    linear-gradient(var(--grid-1) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-1) 1px, transparent 1px);
+  background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;
+  color: var(--ink);
+  font: 17px/1.6 var(--sans);
+}
+a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+a:hover { color: var(--accent); }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 28px; }
+.mono, .label, .num, figcaption, nav, .spec dt, code, .btn small {
+  font-family: var(--mono);
+}
+.label {
+  font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+}
+
+/* Header */
+header.top {
+  position: sticky; top: 0; z-index: 10;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--rule);
+}
+header.top .wrap { display: flex; align-items: center; gap: 24px; height: 58px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 650; letter-spacing: -.01em; }
+.brand svg { width: 26px; height: 26px; }
+.brand .ver { font: 12px var(--mono); color: var(--faint); font-weight: 400; }
+nav { margin-left: auto; display: flex; gap: 22px; font-size: 13px; }
+nav a { text-decoration: none; color: var(--muted); }
+nav a:hover { color: var(--ink); }
+.theme {
+  font: 12px var(--mono); color: var(--muted); background: none; cursor: pointer;
+  border: 1px solid var(--rule); border-radius: 3px; padding: 5px 9px;
+}
+.theme:hover { color: var(--ink); border-color: var(--faint); }
+
+/* Hero */
+.hero { padding: 64px 0 28px; }
+.hero h1 {
+  font-size: clamp(40px, 6vw, 72px); line-height: 1.02; letter-spacing: -.035em;
+  font-weight: 700; margin: 14px 0 22px; max-width: 13ch;
+}
+.hero h1 em { font-style: normal; color: var(--accent); }
+.hero p.lede { font-size: 20px; color: var(--muted); max-width: 60ch; margin: 0 0 28px; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn {
+  display: inline-flex; flex-direction: column; justify-content: center;
+  padding: 11px 18px; border-radius: 4px; text-decoration: none; font-weight: 600; font-size: 16px;
+  border: 1px solid var(--ink); line-height: 1.25;
+}
+.btn small { font-size: 11px; font-weight: 400; opacity: .75; letter-spacing: .04em; }
+.btn.primary { background: var(--ink); color: var(--paper); }
+.btn.primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.ghost { color: var(--ink); background: var(--panel); border-color: var(--rule); }
+.btn.ghost:hover { border-color: var(--ink); color: var(--ink); }
+.facts { margin-top: 18px; font: 12.5px var(--mono); color: var(--faint); letter-spacing: .02em; }
+.facts span + span::before { content: "·"; margin: 0 .7em; color: var(--rule); }
+
+/* Figures */
+figure { margin: 0; }
+figcaption { font-size: 12.5px; color: var(--muted); margin-top: 10px; line-height: 1.5; }
+figcaption b { color: var(--ink); font-weight: 600; letter-spacing: .04em; }
+.plate {
+  background: var(--panel); border: 1px solid var(--rule); border-radius: 4px;
+  padding: 14px; box-shadow: var(--shadow);
+}
+.hero-fig { margin-top: 48px; display: grid; grid-template-columns: 1.15fr auto 1fr; gap: 18px; align-items: center; }
+.shot { position: relative; background: #000; border-radius: 2px; overflow: hidden; }
+.shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.shot .outline { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.shot .spine { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 7 6; vector-effect: non-scaling-stroke; }
+.shot text { font: 600 22px var(--mono); fill: #fff; letter-spacing: .08em; paint-order: stroke; stroke: rgba(0,0,0,.65); stroke-width: 5px; }
+.shot.bare svg { opacity: 0; transition: opacity .25s; }
+.arrow { font: 22px var(--mono); color: var(--accent); text-align: center; }
+.pages { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pages img { box-shadow: 0 0 0 1px var(--rule); }
+.toggle { margin-top: 10px; display: flex; gap: 6px; }
+.toggle button {
+  font: 12px var(--mono); padding: 4px 10px; border-radius: 3px; cursor: pointer;
+  border: 1px solid var(--rule); background: none; color: var(--muted);
+}
+.toggle button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* Sections */
+section { padding: 84px 0 0; }
+.sec-head { display: grid; grid-template-columns: 160px 1fr; gap: 24px; align-items: baseline; margin-bottom: 30px; }
+.sec-head .num { font-size: 13px; color: var(--accent); letter-spacing: .1em; }
+.sec-head h2 { font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -.025em; line-height: 1.1; margin: 0; font-weight: 700; }
+.sec-head p { grid-column: 2; margin: 10px 0 0; color: var(--muted); max-width: 66ch; }
+.body { margin-left: 184px; }
+
+/* Pipeline */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--ink); }
+.step { padding: 18px 20px 26px 0; border-bottom: 1px solid var(--rule); }
+.step:not(:nth-child(3n)) { border-right: 1px solid var(--rule); }
+.step:not(:nth-child(3n+1)) { padding-left: 20px; }
+.step .label { color: var(--accent); }
+.step h3 { margin: 6px 0 6px; font-size: 19px; letter-spacing: -.01em; }
+.step p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+/* Detail pairs */
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.pair .plate img { width: 100%; }
+.zoom { image-rendering: auto; }
+
+/* App */
+.app .plate { padding: 10px; }
+.only-dark { display: none; }
+:root[data-theme="dark"] .only-dark { display: block; }
+:root[data-theme="dark"] .only-light { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .only-dark { display: block; }
+  :root:not([data-theme="light"]) .only-light { display: none; }
+}
+.views [hidden] { display: none !important; }
+
+/* Gallery */
+.gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+.gallery .duo { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; align-items: center; }
+.gallery .duo .pages img { box-shadow: 0 0 0 1px var(--rule); }
+
+/* Specification */
+.spec { display: grid; grid-template-columns: 200px 1fr; margin: 0; border-top: 1px solid var(--ink); }
+.spec dt, .spec dd { padding: 14px 0; border-bottom: 1px solid var(--rule); margin: 0; }
+.spec dt { font-size: 12.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding-top: 17px; }
+.spec dd { font-size: 16px; }
+.spec dd .mono { font-size: 14px; color: var(--muted); }
+
+/* Download */
+.dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1px solid var(--ink); }
+.dl > div { padding: 20px 20px 24px 0; border-bottom: 1px solid var(--rule); }
+.dl > div + div { padding-left: 20px; border-left: 1px solid var(--rule); }
+.dl h3 { margin: 6px 0 8px; font-size: 19px; }
+.dl p { margin: 0 0 14px; color: var(--muted); font-size: 15.5px; }
+code { font-size: 13.5px; background: var(--panel); border: 1px solid var(--rule); border-radius: 3px; padding: 1px 5px; }
+pre { font: 13px/1.6 var(--mono); background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 12px 14px; overflow-x: auto; margin: 0; }
+
+footer { margin-top: 100px; border-top: 1px solid var(--rule); padding: 28px 0 48px; font-size: 13.5px; color: var(--muted); }
+footer .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+footer p { margin: 0 0 8px; }
+
+@media (max-width: 900px) {
+  nav { display: none; }
+  .hero-fig { grid-template-columns: 1fr; }
+  .arrow { transform: rotate(90deg); }
+  .sec-head { grid-template-columns: 1fr; gap: 6px; }
+  .sec-head p { grid-column: 1; }
+  .body { margin-left: 0; }
+  .steps, .gallery, .dl { grid-template-columns: 1fr; }
+  .step, .step:not(:nth-child(3n+1)) { padding-left: 0; border-right: 0 !important; }
+  .dl > div + div { padding-left: 0; border-left: 0; }
+  .pair { grid-template-columns: 1fr; }
+  .spec { grid-template-columns: 1fr; }
+  .spec dt { border-bottom: 0; padding-bottom: 0; }
+  footer .wrap { grid-template-columns: 1fr; }
+}
+</style>
+<script>
+  // Theme: the system's, unless chosen with the button (remembered).
+  (function () {
+    var t = localStorage.getItem("theme");
+    if (t) document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9 Q9 6 16 9 Q23 6 29 9 V25 Q23 22 16 25 Q9 22 3 25 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M16 9 V25" stroke="currentColor" stroke-width="2"/><path d="M5 5 H27" stroke="#c5391a" stroke-width="2" stroke-dasharray="3 2"/></svg>
+      PageLifter <span class="ver">v0.1</span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#app">The app</a>
+      <a href="#spec">Specification</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/katalystnord/pagelifter">GitHub</a>
+    </nav>
+    <button class="theme" type="button" id="theme" aria-label="Switch between light and dark">◐ Theme</button>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+
+  <section class="hero" style="padding-top:64px">
+    <div class="label">Book scanning with a document camera · Linux · offline</div>
+    <h1>Flat pages from a <em>curved</em> book.</h1>
+    <p class="lede">PageLifter turns a camera over an open book into a scanner. You turn the pages; it finds them, flattens the curve, paints out the fingers holding them down, reads the text and writes one searchable PDF. Everything runs on your own computer.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">Download for Linux<small>AppImage · .deb · x86-64</small></a>
+      <a class="btn ghost" href="https://github.com/katalystnord/pagelifter">Source on GitHub<small>GPL-3.0-or-later</small></a>
+    </div>
+    <div class="facts"><span>Free software</span><span>No account</span><span>No cloud</span><span>Joyusing ScanMax 320 or any webcam</span></div>
+
+    <div class="hero-fig">
+      <figure>
+        <div class="shot" id="shot">
+          <img src="assets/spread-03-raw.webp" width="1600" height="1200" alt="Raw camera shot of an open 19th-century carpentry manual, pages 120 and 121, with the pages curling into the gutter.">
+          <svg viewBox="0 0 1600 1200" aria-hidden="true">
+            <polygon class="outline" points="343.5,156.0 354.6,158.8 365.7,158.1 376.8,157.3 387.9,156.5 399.0,155.7 410.1,154.8 421.2,153.9 432.3,152.9 443.3,151.9 454.4,150.9 465.4,149.8 476.5,148.7 487.5,147.5 498.5,146.3 509.5,145.0 520.6,143.8 531.6,142.4 542.6,141.0 553.6,139.6 564.6,138.2 575.5,136.7 586.5,135.2 597.5,133.6 608.4,132.1 619.4,130.7 630.3,129.2 641.3,127.9 652.2,126.6 663.1,125.3 674.0,124.2 684.9,123.2 695.8,122.3 706.7,121.6 717.6,121.0 728.5,120.6 739.3,120.4 750.2,120.3 761.0,120.5 771.8,120.8 782.7,121.4 793.5,122.1 804.3,123.2 815.1,124.4 825.9,125.9 836.6,127.7 847.4,130.0 858.1,132.8 868.9,136.3 879.6,140.5 890.3,145.7 901.0,152.9 904.8,156.2 895.9,974.5 892.0,976.6 881.2,980.7 870.4,983.2 859.6,985.1 848.8,986.8 838.0,988.1 827.2,989.1 816.3,989.8 805.5,990.4 794.7,990.7 783.9,990.9 773.0,990.9 762.2,990.8 751.4,990.5 740.5,990.1 729.7,989.6 718.8,989.0 707.9,988.3 697.0,987.5 686.2,986.7 675.3,985.8 664.4,984.9 653.5,984.0 642.6,983.0 631.7,982.0 620.7,980.9 609.8,979.9 598.9,978.8 587.9,977.7 577.0,976.6 566.0,975.6 555.1,974.5 544.1,973.5 533.1,972.4 522.1,971.5 511.1,970.5 500.1,969.6 489.1,968.7 478.1,967.9 467.1,967.1 456.0,966.4 445.0,965.8 433.9,965.3 422.9,964.8 411.8,964.4 400.7,964.1 389.7,964.0 378.6,963.9 367.5,964.0 356.4,964.1 345.2,964.4 334.2,960.6"/>
+            <polygon class="outline" points="904.8,156.2 915.5,166.3 926.2,165.4 937.0,162.9 947.7,160.9 958.4,159.3 969.2,158.1 979.9,157.2 990.6,156.6 1001.3,156.2 1011.9,156.0 1022.6,156.1 1033.3,156.3 1043.9,156.6 1054.6,157.1 1065.2,157.8 1075.8,158.6 1086.5,159.4 1097.1,160.4 1107.7,161.4 1118.3,162.5 1128.9,163.7 1139.4,164.9 1150.0,166.1 1160.6,167.4 1171.2,168.7 1181.7,170.0 1192.3,171.2 1202.8,172.5 1213.3,173.7 1223.9,175.0 1234.4,176.1 1244.9,177.3 1255.4,178.3 1265.9,179.3 1276.4,180.3 1286.9,181.2 1297.4,182.0 1307.9,182.7 1318.3,183.5 1328.8,184.1 1339.3,184.8 1349.7,185.4 1360.2,186.0 1370.6,186.5 1381.0,187.1 1391.5,187.6 1401.9,188.1 1412.3,188.6 1422.7,189.1 1433.1,189.7 1443.5,190.2 1452.0,190.6 1444.0,976.4 1435.5,976.4 1425.1,976.4 1414.7,976.3 1404.3,976.3 1393.8,976.3 1383.4,976.2 1373.0,976.2 1362.5,976.1 1352.0,976.1 1341.6,976.1 1331.1,976.1 1320.6,976.1 1310.1,976.1 1299.7,976.2 1289.2,976.3 1278.6,976.4 1268.1,976.6 1257.6,976.8 1247.1,977.1 1236.5,977.4 1226.0,977.7 1215.5,978.1 1204.9,978.5 1194.3,979.0 1183.8,979.4 1173.2,979.9 1162.6,980.4 1152.0,980.8 1141.4,981.3 1130.8,981.7 1120.2,982.1 1109.6,982.5 1098.9,982.9 1088.3,983.2 1077.7,983.4 1067.0,983.6 1056.4,983.7 1045.7,983.7 1035.1,983.6 1024.4,983.4 1013.7,983.1 1003.0,982.7 992.4,982.2 981.7,981.5 971.0,980.6 960.3,979.6 949.6,978.4 938.9,976.9 928.1,975.3 917.4,973.5 906.7,972.2 895.9,974.5"/>
+            <line class="spine" x1="904.8" y1="156.2" x2="895.9" y2="974.5"/>
+            <text x="904.8" y="128" text-anchor="middle">SPINE</text>
+            <text x="620" y="1030" text-anchor="middle">PAGE 1</text>
+            <text x="1170" y="1035" text-anchor="middle">PAGE 2</text>
+          </svg>
+        </div>
+        <div class="toggle" role="group" aria-label="Overlay">
+          <button type="button" aria-pressed="true" data-overlay="on">What it found</button>
+          <button type="button" aria-pressed="false" data-overlay="off">The photo alone</button>
+        </div>
+        <figcaption><b>FIG. 1</b> — The shot as taken: 6528 × 4896, Joyusing ScanMax 320. Drawn over it: the outline and spine PageLifter found. The page stack on the left is left out.</figcaption>
+      </figure>
+      <div class="arrow" aria-hidden="true">→</div>
+      <figure>
+        <div class="pages">
+          <img src="assets/spread-03-p1.webp" width="863" height="1200" alt="Page 120, flattened: straight lines of text, upright columns.">
+          <img src="assets/spread-03-p2.webp" width="855" height="1200" alt="Page 121, flattened, with its diagrams of forces.">
+        </div>
+        <figcaption><b>FIG. 2</b> — What comes out: two pages, 2347 × 3262 and 2325 × 3262 px, flat and upright. 7.6 s on a 2019 laptop.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="sec-head">
+      <div class="num">§ 01</div>
+      <h2>From shot to searchable PDF</h2>
+      <p>Each spread goes through the same six steps as soon as it is taken. Every step shows its result on screen and can be corrected by hand, from a dragged spine to a chosen page split.</p>
+    </div>
+    <div class="body">
+      <div class="steps">
+        <div class="step"><div class="label">01 · Capture</div><h3>A full-size still</h3><p>On the ScanMax: 6528 × 4896 in 0.8 s, focused on the live view, without stopping it. Trigger with the button, Space, the scanner's own button, your voice, a timer, or by turning the page.</p></div>
+        <div class="step"><div class="label">02 · Find</div><h3>Paper, spine, hands</h3><p>The outline of the paper, the spine between the pages, and what holds them down: fingers, finger cots, weights. The page stack of a thick book is left out.</p></div>
+        <div class="step"><div class="label">03 · Split</div><h3>One page or two</h3><p>An open book becomes two pages, split at the spine; a single sheet stays one. A page held up toward the camera still counts as a page.</p></div>
+        <div class="step"><div class="label">04 · Flatten</div><h3>Undo the curve</h3><p>How far each part of the page is lifted is measured from its edges, then unrolled to its true width. Lines of text are levelled and column sides set upright.</p></div>
+        <div class="step"><div class="label">05 · Clean</div><h3>Fingers painted out</h3><p>Striped finger cots and the hands wearing them are outlined (SAM 2.1) and filled from the page around them (LaMa). Bare fingertips get the paper's colour.</p></div>
+        <div class="step"><div class="label">06 · Read &amp; write</div><h3>Text, then PDF</h3><p>The text is read on your computer (PP-OCRv6, 16 languages, å ä ö included), page numbers are checked for skips, and every page goes into one searchable PDF.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="detail">
+    <div class="sec-head">
+      <div class="num">§ 02</div>
+      <h2>Judged at full size</h2>
+      <p>A flattened page is only as good as its worst corner, so the work is checked where it usually fails: into the gutter, and where a finger held the page down.</p>
+    </div>
+    <div class="body">
+      <div class="pair">
+        <figure>
+          <div class="plate"><img class="zoom" src="assets/detail-03-gutter.webp" width="900" height="900" loading="lazy" alt="Detail of page 121 at full resolution next to the gutter: straight lines of text and a sharp diagram."></div>
+          <figcaption><b>FIG. 3</b> — Page 121 at 100 %, at the gutter, where FIG. 1 curls most. The lines run straight into the fold.</figcaption>
+        </figure>
+        <figure>
+          <div class="plate"><img class="zoom" src="assets/detail-05-cot.webp" width="900" height="900" loading="lazy" alt="Detail of page 218 at full resolution where a finger cot held the page: plain margin, engraving of a cornice untouched."></div>
+          <figcaption><b>FIG. 4</b> — Page 218 at 100 %, where a thumb in a finger cot held the page (FIG. 5). Margin and engraving are clean.</figcaption>
+        </figure>
+      </div>
+      <figure style="margin-top:22px">
+        <div class="plate" style="display:grid;grid-template-columns:1.3fr 1fr;gap:14px;align-items:center">
+          <img src="assets/spread-05-raw.webp" width="1600" height="1200" loading="lazy" alt="Raw shot of pages 218 and 219 held open by two hands wearing yellow striped finger cots.">
+          <div class="pages">
+            <img src="assets/spread-05-p1.webp" width="817" height="1200" loading="lazy" alt="Page 218 after cleaning: no fingers.">
+            <img src="assets/spread-05-p2.webp" width="844" height="1200" loading="lazy" alt="Page 219 after cleaning: no fingers.">
+          </div>
+        </div>
+        <figcaption><b>FIG. 5</b> — Two hands holding the book open, a striped cot on each thumb, and the two pages made from it. 28 s with the AI clean-up.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="app" class="app">
+    <div class="sec-head">
+      <div class="num">§ 03</div>
+      <h2>Everything on one screen</h2>
+      <p>Live view, the pages made so far, and every setting are visible at once. Nothing hides behind a mode or a keyboard shortcut: what was found is drawn on the photo, and anything wrong is fixed by dragging it.</p>
+    </div>
+    <div class="body">
+      <figure class="views">
+        <div class="plate">
+          <div data-view="original">
+            <img class="only-light" src="assets/app-original-light.webp" width="1600" height="1000" loading="lazy" alt="PageLifter showing the original shot with the found outline, corner handles and spine.">
+            <img class="only-dark" src="assets/app-original-dark.webp" width="1600" height="1000" loading="lazy" alt="PageLifter in dark mode showing the original shot with the found outline and spine.">
+          </div>
+          <div data-view="flat" hidden>
+            <img class="only-light" src="assets/app-flat-light.webp" width="1600" height="1000" loading="lazy" alt="PageLifter showing the two flattened pages.">
+            <img class="only-dark" src="assets/app-flat-dark.webp" width="1600" height="1000" loading="lazy" alt="PageLifter in dark mode showing the two flattened pages.">
+          </div>
+        </div>
+        <div class="toggle" role="group" aria-label="View">
+          <button type="button" aria-pressed="true" data-view-btn="original">Original</button>
+          <button type="button" aria-pressed="false" data-view-btn="flat">Flattened</button>
+        </div>
+        <figcaption><b>FIG. 6</b> — Page view of the spread in FIG. 1. Original: the outline and spine as found, with handles to correct them. Flattened: the pages as they go into the PDF. Light or dark follows this page's theme.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="more">
+    <div class="sec-head">
+      <div class="num">§ 04</div>
+      <h2>More spreads, same book</h2>
+      <p>Straight from the camera, default settings, no hand corrections.</p>
+    </div>
+    <div class="body">
+      <div class="gallery">
+        <figure>
+          <div class="duo"><img src="assets/spread-01-raw.webp" width="1600" height="1200" loading="lazy" alt="Raw shot of pages 88 and 89, forms of roofs."><div class="pages"><img src="assets/spread-01-p1.webp" width="882" height="1200" loading="lazy" alt="Page 88 flattened."><img src="assets/spread-01-p2.webp" width="850" height="1200" loading="lazy" alt="Page 89 flattened."></div></div>
+          <figcaption><b>PP. 88–89</b> — Forms of roofs. Fine engraved hatching kept sharp.</figcaption>
+        </figure>
+        <figure>
+          <div class="duo"><img src="assets/spread-02-raw.webp" width="1600" height="1200" loading="lazy" alt="Raw shot of pages 100 and 101, stacked timber."><div class="pages"><img src="assets/spread-02-p1.webp" width="855" height="1200" loading="lazy" alt="Page 100 flattened."><img src="assets/spread-02-p2.webp" width="842" height="1200" loading="lazy" alt="Page 101 flattened."></div></div>
+          <figcaption><b>PP. 100–101</b> — Stacked timber. Text runs straight up to the fold.</figcaption>
+        </figure>
+        <figure>
+          <div class="duo"><img src="assets/spread-04-raw.webp" width="1600" height="1200" loading="lazy" alt="Raw shot of pages 132 and 133 with a table printed slightly askew."><div class="pages"><img src="assets/spread-04-p1.webp" width="879" height="1200" loading="lazy" alt="Page 132 flattened."><img src="assets/spread-04-p2.webp" width="841" height="1200" loading="lazy" alt="Page 133 flattened, the table upright."></div></div>
+          <figcaption><b>PP. 132–133</b> — A table printed 1° off the paper comes out upright: pages are levelled by their print, not their edges.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="spec">
+    <div class="sec-head">
+      <div class="num">§ 05</div>
+      <h2>Specification</h2>
+      <p>What it does, in figures.</p>
+    </div>
+    <div class="body">
+      <dl class="spec">
+        <dt>Cameras</dt><dd>Joyusing ScanMax 320, driven directly: autofocus, full-size stills, its scan button and microphone. Any webcam or document camera pointing straight down (Video4Linux2), at its largest size.</dd>
+        <dt>Capture</dt><dd>On-screen button, Space, the scanner's button, voice ("scan"), timer, or automatic when a page is turned. <span class="mono">ScanMax: 6528 × 4896 in 0.8 s</span></dd>
+        <dt>Calibration</dt><dd>A printed A4 dot sheet measures camera tilt and true scale, one calibration per camera height and per camera. <span class="mono">ScanMax, measured: 347 ppi, 0.36 mm rms</span></dd>
+        <dt>Pages</dt><dd>One or two pages per shot, found automatically; outline and spine corrected by dragging. Page stack, cloth covers and holders left out.</dd>
+        <dt>Flattening</dt><dd>Page lift measured from the page edges and unrolled to the true width; text lines levelled, column sides set upright. Optional AI flattening (AADD).</dd>
+        <dt>Clean-up</dt><dd>Striped finger cots and hands outlined with SAM 2.1 and filled with LaMa; bare fingertips painted with the paper colour. Brightness and contrast set once for the whole book.</dd>
+        <dt>Text</dt><dd>PP-OCRv6 on your computer, 16 languages: Swedish, English, Danish, Norwegian, Finnish, Icelandic, German, Dutch, French, Spanish, Italian, Portuguese, Polish, Czech, Chinese, Japanese.</dd>
+        <dt>Checks</dt><dd>Printed page numbers read and followed across the book: skipped or doubled pages are listed. Glare, blank pages, and a camera arm that moved are flagged.</dd>
+        <dt>Output</dt><dd>One searchable PDF (page image with the text laid under it). Every page as JPEG with its true resolution, or lossless PNG, ready for ScanTailor.</dd>
+        <dt>Runs on</dt><dd>Linux, x86-64. Windows and macOS are planned. <span class="mono">Built in Rust, egui, ONNX Runtime</span></dd>
+        <dt>Privacy</dt><dd>Works offline, without an account. Nothing is sent anywhere; the one optional download is the LaMa fill model.</dd>
+        <dt>Licence</dt><dd>GPL-3.0-or-later. The models keep their own licences (Apache-2.0, MIT). <a href="https://github.com/katalystnord/pagelifter/blob/main/THIRD-PARTY.md">Third-party list</a></dd>
+      </dl>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="sec-head">
+      <div class="num">§ 06</div>
+      <h2>Download</h2>
+      <p>Built for each release by GitHub Actions. The AI models are inside; nothing else to install.</p>
+    </div>
+    <div class="body">
+      <div class="dl">
+        <div>
+          <div class="label">Any distribution</div>
+          <h3>AppImage</h3>
+          <p>One file. Make it executable and run it.</p>
+          <a class="btn ghost" href="https://github.com/katalystnord/pagelifter/releases/latest">Latest release<small>PageLifter-x86_64.AppImage</small></a>
+        </div>
+        <div>
+          <div class="label">Debian · Ubuntu</div>
+          <h3>.deb package</h3>
+          <p>Installs PageLifter, its menu entry and the scanner's access rule.</p>
+          <a class="btn ghost" href="https://github.com/katalystnord/pagelifter/releases/latest">Latest release<small>pagelifter_amd64.deb</small></a>
+        </div>
+        <div>
+          <div class="label">From source</div>
+          <h3>Build it</h3>
+          <p>Rust (stable) and libclang.</p>
+          <pre>git clone https://github.com/katalystnord/pagelifter
+cd pagelifter
+cargo run --release -p pagelifter-app</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p><b style="color:var(--ink)">PageLifter</b> is made by <a href="https://github.com/katalystnord">Katalyst Nord</a>. Free software under the GNU General Public License, version 3 or later.</p>
+      <p><a href="https://github.com/katalystnord/pagelifter">Source</a> · <a href="https://github.com/katalystnord/pagelifter/blob/main/docs/MANUAL.md">Manual</a> · <a href="https://github.com/katalystnord/pagelifter/issues">Issues</a></p>
+    </div>
+    <div>
+      <p>The book on this page is an out-of-copyright 19th-century carpentry manual, shot with PageLifter on a Joyusing ScanMax 320.</p>
+      <p>Joyusing and ScanMax are trademarks of their owner. PageLifter is independent and not affiliated with Joyusing.</p>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Theme button: light ↔ dark, remembered.
+  document.getElementById("theme").addEventListener("click", function () {
+    var root = document.documentElement;
+    var dark = root.getAttribute("data-theme") === "dark" ||
+      (!root.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+    var next = dark ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    localStorage.setItem("theme", next);
+  });
+  // FIG. 1: the outline on or off.
+  document.querySelectorAll("[data-overlay]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var on = b.dataset.overlay === "on";
+      document.getElementById("shot").classList.toggle("bare", !on);
+      document.querySelectorAll("[data-overlay]").forEach(function (o) {
+        o.setAttribute("aria-pressed", String(o === b));
+      });
+    });
+  });
+  // FIG. 6: Original or Flattened.
+  document.querySelectorAll("[data-view-btn]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll("[data-view]").forEach(function (v) {
+        v.hidden = v.dataset.view !== b.dataset.viewBtn;
+      });
+      document.querySelectorAll("[data-view-btn]").forEach(function (o) {
+        o.setAttribute("aria-pressed", String(o === b));
+      });
+    });
+  });
+</script>
+</body>
+</html>

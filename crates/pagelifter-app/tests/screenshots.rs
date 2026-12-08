@@ -2485,3 +2485,63 @@ fn sheet_reading_in_the_pages_card() {
             .unwrap();
     }
 }
+
+/// Screenshots for the project page: a real spread (named by
+/// PAGELIFTER_SITE_SHOT; scans are not in the repository, so skipped
+/// without it) captured, flattened and shown in Page view, Flattened.
+#[test]
+fn site_screenshots() {
+    let Some(still) = std::env::var_os("PAGELIFTER_SITE_SHOT").map(std::path::PathBuf::from) else {
+        return;
+    };
+    let _one = serial();
+    let root = tempfile::tempdir().unwrap();
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/screenshots");
+    std::fs::create_dir_all(&out).unwrap();
+    for (name, pref, theme) in [
+        ("dark", ThemePref::Dark, egui::Theme::Dark),
+        ("light", ThemePref::Light, egui::Theme::Light),
+    ] {
+        let config = AppConfig {
+            fake_camera: true,
+            fake_still: Some(still.clone()),
+            projects_root: root.path().join(name),
+            config_dir: root.path().join(name).join("config"),
+            scan_button: false,
+        };
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1600.0, 1000.0))
+            .with_theme(theme)
+            .build_eframe(|cc| PageLifterApp::new(cc, config));
+        h.state_mut().theme = pref;
+        wait(&mut h, "live preview", |a| a.has_live_image());
+        h.key_press(egui::Key::Space);
+        wait(&mut h, "capture", |a| a.page_count() == 1);
+        wait(&mut h, "page processing", |a| a.pages_finished() == 1);
+        for _ in 0..3 {
+            h.step();
+        }
+        h.render()
+            .unwrap()
+            .save(out.join(format!("site-live-{name}.png")))
+            .unwrap();
+        h.get_by_label("Page").click();
+        h.step();
+        h.get_by_label("Flattened").click();
+        for _ in 0..4 {
+            h.step();
+        }
+        h.render()
+            .unwrap()
+            .save(out.join(format!("site-flat-{name}.png")))
+            .unwrap();
+        h.get_by_label("Original").click();
+        for _ in 0..4 {
+            h.step();
+        }
+        h.render()
+            .unwrap()
+            .save(out.join(format!("site-original-{name}.png")))
+            .unwrap();
+    }
+}

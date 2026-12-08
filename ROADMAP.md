@@ -66,6 +66,12 @@ Findings go to [RESEARCH.md](RESEARCH.md); the active plan lives in
 - [x] Stack: **Rust + egui** (2026-12-03). See CLAUDE.md → Plan.
 - [x] Camera access layer (2026-12-04): our own libusb UVC path
       (`pagelifter-capture`) — live MJPEG 1600×1200 @ 20 fps + in-band still.
+- [x] Project page (2026-12-08): `docs/index.html`, for GitHub Pages once
+      public. Millimetre-grid look, light and dark; spreads from an
+      out-of-copyright carpentry manual shot on the ScanMax; app screenshots
+      from `site_screenshots` (PAGELIFTER_SITE_SHOT). Template and build in
+      prototypes/site/.
+- [ ] Release CI: AppImage + .deb built by GitHub Actions on each tag.
 - [x] Licence (2026-12-08): GPL-3.0-or-later. LICENSE, THIRD-PARTY.md
       (`tools/third-party.py`), About and licence in the manual (Help),
       licence line under the Help title.
