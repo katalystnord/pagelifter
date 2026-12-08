@@ -299,60 +299,63 @@ impl PageLifterApp {
                     }
                     ui.separator();
 
-                    // Focus: what this camera can do, always visible.
-                    let caps = self.focus_caps;
-                    ui.label("Focus");
-                    if !caps.auto && caps.manual.is_none() {
-                        ui.label("fixed").on_hover_text(
-                            "This camera has no focus control: it is fixed-focus, or focuses \
-                             by itself without saying so.",
-                        );
-                    } else {
-                        let mut manual = self.focus_manual && caps.manual.is_some();
-                        if caps.auto {
-                            ui.selectable_value(&mut manual, false, "Auto")
-                                .on_hover_text("Continuous autofocus on the live view");
-                        }
-                        if let Some((lo, hi)) = caps.manual {
-                            ui.selectable_value(&mut manual, true, "Manual")
-                                .on_hover_text(format!("Fixed lens position ({lo}–{hi})"));
-                        }
-                        if manual != (self.focus_manual && caps.manual.is_some()) {
-                            self.focus_manual = manual;
-                            self.send_focus();
-                        }
-                        if let (true, Some((lo, hi))) = (manual, caps.manual) {
-                            let r = ui.add(
-                                egui::Slider::new(&mut self.focus_value, lo..=hi).show_value(true),
+                    // Focus: what this camera can do, shown whenever one is
+                    // open (none: nothing to focus).
+                    if self.camera.is_some() {
+                        let caps = self.focus_caps;
+                        ui.label("Focus");
+                        if !caps.auto && caps.manual.is_none() {
+                            ui.label("fixed").on_hover_text(
+                                "This camera has no focus control: it is fixed-focus, or focuses \
+                                 by itself without saying so.",
                             );
-                            if r.changed() {
+                        } else {
+                            let mut manual = self.focus_manual && caps.manual.is_some();
+                            if caps.auto {
+                                ui.selectable_value(&mut manual, false, "Auto")
+                                    .on_hover_text("Continuous autofocus on the live view");
+                            }
+                            if let Some((lo, hi)) = caps.manual {
+                                ui.selectable_value(&mut manual, true, "Manual")
+                                    .on_hover_text(format!("Fixed lens position ({lo}–{hi})"));
+                            }
+                            if manual != (self.focus_manual && caps.manual.is_some()) {
+                                self.focus_manual = manual;
                                 self.send_focus();
                             }
-                        } else {
-                            let pos = self
-                                .focus
-                                .position
-                                .map_or("—".to_string(), |p| p.to_string());
-                            ui.label(format!("AF at {pos}")).on_hover_text(
-                                "Lens position chosen by autofocus, as the camera reports it",
-                            );
+                            if let (true, Some((lo, hi))) = (manual, caps.manual) {
+                                let r = ui.add(
+                                    egui::Slider::new(&mut self.focus_value, lo..=hi).show_value(true),
+                                );
+                                if r.changed() {
+                                    self.send_focus();
+                                }
+                            } else {
+                                let pos = self
+                                    .focus
+                                    .position
+                                    .map_or("—".to_string(), |p| p.to_string());
+                                ui.label(format!("AF at {pos}")).on_hover_text(
+                                    "Lens position chosen by autofocus, as the camera reports it",
+                                );
+                            }
                         }
+                        let frac = (self.sharpness / self.sharpness_peak).clamp(0.0, 1.0);
+                        ui.label("Sharpness");
+                        ui.add(
+                    egui::ProgressBar::new(frac)
+                        .desired_width(80.0)
+                        .text(format!("{:.0} %", frac * 100.0)),
+                )
+                .on_hover_text(format!(
+                    "Sharpness of the centre of the live view, as a share of the best seen recently \
+                         (Laplacian variance {:.0}). Watch it peak while adjusting manual focus.",
+                    self.sharpness
+                ));
+                        ui.separator();
+                        ui.label("Exposure: auto");
+                        ui.separator();
                     }
-                    let frac = (self.sharpness / self.sharpness_peak).clamp(0.0, 1.0);
-                    ui.label("Sharpness");
-                    ui.add(
-                egui::ProgressBar::new(frac)
-                    .desired_width(80.0)
-                    .text(format!("{:.0} %", frac * 100.0)),
-            )
-            .on_hover_text(format!(
-                "Sharpness of the centre of the live view, as a share of the best seen recently \
-                     (Laplacian variance {:.0}). Watch it peak while adjusting manual focus.",
-                self.sharpness
-            ));
-                    ui.separator();
-                    ui.label("Exposure: auto");
-                    ui.separator();
 
                     // Scan button state.
                     match &self.button_status {
