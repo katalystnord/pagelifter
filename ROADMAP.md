@@ -383,6 +383,10 @@ correction of every automatic step (visible, not hidden).
       PAGELIFTER_TIMING=1 prints each step's time. Measured per spread (CPU):
       levelling by the lines 2.3 s, find + flatten 1.4, AI flattening 1.1,
       SAM encoder 2.9, LaMa 3.5 a pass.
+      Tried and left (2026-12-08): the text-line detector for levelling at
+      2000 or 2600 px instead of full size saves ≈ 0.8 s a spread, but the
+      lines come out ±0.1 px more or less level by page (oldbook-04 p1 tilt
+      0.87 → 1.01): not worth it. The rest is model time (SAM, LaMa).
 
 ## 3b. Book intelligence and voice
 
