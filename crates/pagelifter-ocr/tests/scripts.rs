@@ -1,4 +1,4 @@
-//! Languages read with a downloaded recogniser (Cyrillic, Korean). The
+//! Languages read with a downloaded recogniser (Cyrillic, Greek, Korean). The
 //! fixtures are rendered text (Noto Sans, Noto Sans CJK) at half size. Each
 //! test passes without checking when its recogniser is not downloaded (as in
 //! CI): `cargo test -p pagelifter-app --lib lama -- --ignored` fetches them.
@@ -66,4 +66,18 @@ fn a_missing_recogniser_is_named() {
     let e = r.set_language(Language::Korean).unwrap_err().to_string();
     assert!(e.contains("Korean text recogniser"), "{e}");
     assert_eq!(r.language(), Language::Swedish);
+}
+
+#[test]
+fn reads_greek_with_its_accents() {
+    let Some(t) = read("greek.png", Language::Greek) else {
+        return;
+    };
+    for want in [
+        "Η ελληνική γλώσσα είναι μία από τις",
+        "ινδοευρωπαϊκές γλώσσες. Ομιλείται",
+        "στην Ελλάδα και την Κύπρο από το 1974.",
+    ] {
+        assert!(t.contains(want), "{want:?} not in {t:?}");
+    }
 }

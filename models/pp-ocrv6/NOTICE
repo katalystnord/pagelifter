@@ -15,10 +15,11 @@ with paddle2onnx (opset 14), and wrote the recogniser's character dictionary out
 Unicode code points in rec-chars.json (index 0 = CTC blank). The weights are not otherwise
 changed. The conversion is reproduced by tools/ocr-model/build.sh.
 
-cyrillic-chars.json and korean-chars.json are the character dictionaries of the
-PP-OCRv5 Cyrillic and Korean recognition models (Apache License 2.0, PaddlePaddle
+cyrillic-chars.json, korean-chars.json and greek-chars.json are the character dictionaries of the
+PP-OCRv5 Cyrillic, Korean and Greek recognition models (Apache License 2.0, PaddlePaddle
 Authors), written out the same way (index 0 = CTC blank, last = space). The models
 themselves are not in this folder: PageLifter downloads them when such a language is
 chosen, the revisions tested, checked by SHA-256:
           https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx (revision 2cef88145434beb8afa9dd82d77d799eb1ad7b29)
           https://huggingface.co/PaddlePaddle/korean_PP-OCRv5_mobile_rec_onnx (revision 5c6f574b8e2230adf4287b33e736d71b9fabd28e)
+          https://huggingface.co/PaddlePaddle/el_PP-OCRv5_mobile_rec_onnx (revision 8152b89d2ee0e1d4c92decab75fe75e5e3d836b6)

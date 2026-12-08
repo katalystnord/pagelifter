@@ -731,7 +731,8 @@ book-wide consistent size and margins.
 - [ ] Arabic (and Persian, Urdu): the recogniser reads, but its output runs
       in visual order (reversed) and dropped the number 467 on a rendered
       line: needs right-to-left handling and a check on real print.
-- [ ] Greek: in PaddleOCR's PP-OCRv5 Greek recogniser (el) — same route.
+- [x] Greek (2026-12-08): PP-OCRv5 el recogniser, same route (8 MB); a
+      rendered Greek text with accents and diaeresis read exactly.
 - [x] **Cot glow painted out too** (2026-12-06, David: orange smears after
       cot removal on 0018/0021). Cause: the yellow cot throws orange light
       on the page beside it, outside SAM's mask; MI-GAN carried it into its

@@ -169,12 +169,17 @@ mod tests {
         }
     }
 
-    /// Downloads the Cyrillic and Korean text recognisers (8 + 13 MB): run
+    /// Downloads the Cyrillic, Greek and Korean text recognisers (8 + 8 + 13
+    /// MB): run
     /// by hand, `cargo test -p pagelifter-app --lib lama -- --ignored`.
     #[test]
     #[ignore]
     fn downloads_and_checks_the_text_recognisers() {
-        for s in [&pagelifter_ocr::CYRILLIC, &pagelifter_ocr::KOREAN] {
+        for s in [
+            &pagelifter_ocr::CYRILLIC,
+            &pagelifter_ocr::GREEK,
+            &pagelifter_ocr::KOREAN,
+        ] {
             let d = start_spec(Spec::script(s), egui::Context::default());
             assert_eq!(wait(&d), Ok(()), "{}", s.name);
             assert!(s.downloaded());

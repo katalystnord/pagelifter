@@ -312,6 +312,7 @@ pub enum Language {
     Belarusian,
     Bulgarian,
     Serbian,
+    Greek,
     Korean,
     /// No limit: every character the recogniser knows.
     Any,
@@ -352,6 +353,16 @@ pub const KOREAN: Script = Script {
     chars: include_str!("../../../models/pp-ocrv6/korean-chars.json"),
 };
 
+pub const GREEK: Script = Script {
+    name: "Greek",
+    url: "https://huggingface.co/PaddlePaddle/el_PP-OCRv5_mobile_rec_onnx/resolve/\
+          8152b89d2ee0e1d4c92decab75fe75e5e3d836b6/inference.onnx",
+    sha256: "2acf17fcaea2bc81b878e311e6263b8885f48bb03796f75f9f30ed3242bbaa6d",
+    bytes: 7_808_735,
+    file: "el_PP-OCRv5_mobile_rec.onnx",
+    chars: include_str!("../../../models/pp-ocrv6/greek-chars.json"),
+};
+
 impl Script {
     /// Where it is kept once downloaded (the user's data folder).
     pub fn path(&self) -> Option<std::path::PathBuf> {
@@ -365,7 +376,7 @@ impl Script {
 }
 
 impl Language {
-    pub const ALL: [Language; 23] = [
+    pub const ALL: [Language; 24] = [
         Language::Swedish,
         Language::English,
         Language::Danish,
@@ -387,6 +398,7 @@ impl Language {
         Language::Belarusian,
         Language::Bulgarian,
         Language::Serbian,
+        Language::Greek,
         Language::Korean,
         Language::Any,
     ];
@@ -414,6 +426,7 @@ impl Language {
             Language::Belarusian => "Belarusian",
             Language::Bulgarian => "Bulgarian",
             Language::Serbian => "Serbian (Cyrillic)",
+            Language::Greek => "Greek",
             Language::Korean => "Korean",
             Language::Any => "Any (no limit)",
         }
@@ -443,6 +456,7 @@ impl Language {
             | Language::Belarusian
             | Language::Bulgarian
             | Language::Serbian
+            | Language::Greek
             | Language::Korean
             | Language::Any => "",
         }
@@ -468,6 +482,7 @@ impl Language {
                 | Language::Belarusian
                 | Language::Bulgarian
                 | Language::Serbian => matches!(c, '\u{0400}'..='\u{04FF}' | '№'),
+                Language::Greek => matches!(c, '\u{0370}'..='\u{03FF}' | '\u{1F00}'..='\u{1FFF}'),
                 Language::Korean => matches!(c,
                     '\u{AC00}'..='\u{D7AF}' | '\u{1100}'..='\u{11FF}' | '\u{3130}'..='\u{318F}'
                     | '\u{3000}'..='\u{303F}'),
@@ -483,6 +498,7 @@ impl Language {
             | Language::Belarusian
             | Language::Bulgarian
             | Language::Serbian => Some(&CYRILLIC),
+            Language::Greek => Some(&GREEK),
             Language::Korean => Some(&KOREAN),
             _ => None,
         }
