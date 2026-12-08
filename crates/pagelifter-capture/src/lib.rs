@@ -31,6 +31,7 @@ use crossbeam_channel::{Receiver, Sender};
 
 #[cfg(target_os = "linux")]
 pub use button::{ButtonEvent, ScanButton};
+pub use fake::synthetic_spread;
 #[cfg(not(target_os = "linux"))]
 pub use no_button::{ButtonEvent, ScanButton};
 

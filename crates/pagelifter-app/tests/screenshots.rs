@@ -2554,3 +2554,47 @@ fn site_screenshots() {
             .unwrap();
     }
 }
+
+/// Photos taken elsewhere: Add photos is in the top bar; a folder of
+/// photos (in name order, other files left out) becomes shots of the
+/// project, made into pages like any other.
+#[test]
+fn photos_added_from_files() {
+    let _serial = serial();
+    let root = tempfile::tempdir().unwrap();
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/screenshots");
+    std::fs::create_dir_all(&out).unwrap();
+    let photos = root.path().join("phone");
+    std::fs::create_dir_all(&photos).unwrap();
+    let spread = pagelifter_capture::synthetic_spread(3264, 2448);
+    spread.save(photos.join("IMG_10.jpg")).unwrap();
+    spread.save(photos.join("IMG_9.png")).unwrap();
+    std::fs::write(photos.join("notes.txt"), b"not a photo").unwrap();
+    let config = AppConfig {
+        fake_camera: true,
+        fake_still: None,
+        projects_root: root.path().join("p"),
+        config_dir: root.path().join("config"),
+        scan_button: false,
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1600.0, 1000.0))
+        .with_theme(egui::Theme::Light)
+        .build_eframe(|cc| PageLifterApp::new(cc, config));
+    h.state_mut().theme = ThemePref::Light;
+    wait(&mut h, "live preview", |a| a.has_live_image());
+    h.get_by_label("Add photos…");
+    h.state_mut().start_import(&[photos]);
+    wait(&mut h, "photos added", |a| a.page_count() == 2);
+    wait(&mut h, "pages made", |a| a.pages_finished() == 2);
+    let id = h.state().last_page_id().unwrap();
+    assert_eq!(h.state().flat_pages(id), Some(2), "split at the spine");
+    for _ in 0..3 {
+        h.step();
+    }
+    h.get_by_label_contains("Added 2 photos");
+    h.render()
+        .unwrap()
+        .save(out.join("60-photos-added-light.png"))
+        .unwrap();
+}

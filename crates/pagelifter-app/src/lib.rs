@@ -11,6 +11,7 @@ mod chrome;
 pub mod decode;
 mod grid;
 pub mod help;
+pub mod import;
 pub mod lama;
 pub mod margins;
 pub mod mat;
@@ -312,6 +313,11 @@ pub struct PageLifterApp {
     project: Option<Project>,
     pages_tex: HashMap<u64, PageTex>,
     still_jobs: Sender<StillJob>,
+    /// Photos being added (Add photos, or dropped on the window): the
+    /// reader, how many are done of how many, and those that failed.
+    import_rx: Option<Receiver<import::ImportMsg>>,
+    import_count: (usize, usize),
+    import_failed: Vec<String>,
     stills: Receiver<DecodedStill>,
 
     pub view: View,
@@ -551,6 +557,9 @@ impl PageLifterApp {
             project: None,
             pages_tex: HashMap::new(),
             still_jobs,
+            import_rx: None,
+            import_count: (0, 0),
+            import_failed: Vec::new(),
             stills,
             view: View::default(),
             mode: CentreMode::Live,
@@ -722,6 +731,7 @@ impl PageLifterApp {
         }
         self.poll_calibration();
         self.poll_sheet_read();
+        self.poll_import(ctx);
         self.poll_mat();
         if let Some((id, stamp, rx)) = &self.flat_detail_rx
             && let Ok(pages) = rx.try_recv()
@@ -998,6 +1008,7 @@ impl eframe::App for PageLifterApp {
             self.applied_theme = Some(self.theme);
         }
         self.poll(&ctx);
+        self.dropped_photos(&ctx);
         self.check_book();
         if let Some((_, t)) = &self.flash
             && t.elapsed() > Duration::from_secs(3)

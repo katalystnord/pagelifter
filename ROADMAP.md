@@ -361,6 +361,14 @@ correction of every automatic step (visible, not hidden).
       4–16 px, all on the fold.
 - [ ] Same size: place by the text block when text is read (Line up the
       text), for books whose print sits unevenly on the paper.
+- [x] **Add photos** (2026-12-08): photos from any camera or phone (JPEG,
+      PNG), or a folder of them, by **Add photos…** in the top bar (the
+      system's file dialog, rfd) or dropped on the window; name order with
+      numbers counted; EXIF orientation applied (an upright JPEG kept byte
+      for byte); each a shot (trigger Photo, uncalibrated), made like any.
+- [ ] Photos on a light or patterned background (a table, not the dark
+      mat): page finding assumes a dark surround. Needed for phone photos.
+- [ ] HEIC (iPhone's default) photos: not read yet.
 
 ## 3b. Book intelligence and voice
 

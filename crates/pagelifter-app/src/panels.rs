@@ -460,11 +460,15 @@ impl PageLifterApp {
                 ));
                 ui.end_row();
                 ui.label("Taken");
-                ui.label(format!(
-                    "{} · {:.2} s after trigger",
-                    c.taken_at.format("%H:%M:%S"),
-                    c.latency_ms as f32 / 1000.0
-                ));
+                ui.label(if c.trigger == Trigger::Photo {
+                    format!("added {}", c.taken_at.format("%Y-%m-%d %H:%M"))
+                } else {
+                    format!(
+                        "{} · {:.2} s after trigger",
+                        c.taken_at.format("%H:%M:%S"),
+                        c.latency_ms as f32 / 1000.0
+                    )
+                });
                 ui.end_row();
                 ui.label("Trigger");
                 ui.label(match c.trigger {
@@ -474,6 +478,7 @@ impl PageLifterApp {
                     Trigger::Timer => "Timer",
                     Trigger::Voice => "Voice (\u{201c}scan\u{201d})",
                     Trigger::AutoTurn => "Auto page turn",
+                    Trigger::Photo => "Added from a photo",
                 });
                 ui.end_row();
                 ui.label("Focus");

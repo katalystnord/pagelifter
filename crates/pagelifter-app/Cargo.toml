@@ -30,6 +30,8 @@ egui.workspace = true
 chrono.workspace = true
 directories.workspace = true
 ureq = "3"
+# The system's own file dialog (xdg portal on Linux), for Add photos.
+rfd = "0.18"
 sha2 = "0.11"
 
 [dev-dependencies]

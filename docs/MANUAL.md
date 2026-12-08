@@ -14,6 +14,7 @@ This manual is also inside PageLifter: press **Help** in the top bar.
 - Press **Capture** (bottom left), the **Space** key, or the camera's own button, if it has one — or turn on **Voice** and say "scan". Each capture is saved untouched in the project folder at full resolution.
 - The project folder is created at the first capture, named after the **Project** title in the top bar. Projects live in ~/Documents/PageLifter.
 - **Open…** (top bar) lists your projects, newest first: open one to look at it or to go on scanning it; new captures go at its end. **New project** starts another.
+- **Photos taken elsewhere:** press **Add photos…** (top bar) and choose photos (JPEG or PNG) or a folder of them, or drop them on the window. Any camera or phone will do, as long as it looked down at the book. They are added at the end of the project in name order (IMG_9 before IMG_10) and made into pages like any shot. A phone photo is turned upright as the phone marked it. Without a calibration, page sizes are approximate.
 
 **Nothing is lost if PageLifter stops.** Every capture is written to the project folder the moment it is taken, and the page list is saved after every change. At the next start, PageLifter opens the project you were working on again with all its pages. If it stopped unexpectedly (a crash, a power cut), it says so, and a capture taken in the very last moment, before the page list was saved, is put back at the end.
 

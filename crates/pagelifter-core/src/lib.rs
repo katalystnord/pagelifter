@@ -113,6 +113,8 @@ pub enum Trigger {
     Voice,
     /// Auto page turn: the turned page settled.
     AutoTurn,
+    /// A photo taken elsewhere, added from a file.
+    Photo,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

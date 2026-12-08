@@ -209,6 +209,7 @@ impl PageLifterApp {
                     }
                     ui.separator();
                     self.open_menu(ui);
+                    self.add_photos_button(ui);
                     ui.separator();
 
                     // Camera: which one (a menu of every camera found) and its state.
