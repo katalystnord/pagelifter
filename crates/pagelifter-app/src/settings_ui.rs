@@ -21,7 +21,7 @@ impl PageLifterApp {
                 self.mics = pagelifter_voice::microphones();
             }
             let name = |id: &Option<String>, mics: &[pagelifter_voice::Mic]| match id {
-                None => "Automatic (the scanner's own)".to_string(),
+                None => "Automatic (the camera's own)".to_string(),
                 Some(id) => mics
                     .iter()
                     .find(|m| &m.id == id)

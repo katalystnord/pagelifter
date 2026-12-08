@@ -137,7 +137,7 @@ impl Source {
     /// The name to show.
     pub fn name(&self) -> String {
         match self {
-            Source::ScanMax => "Joyusing ScanMax 320".into(),
+            Source::ScanMax => "Document camera (full-size stills)".into(),
             Source::Webcam(c) => c.name.clone(),
         }
     }

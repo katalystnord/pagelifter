@@ -256,7 +256,7 @@ footer p { margin: 0 0 8px; }
       <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">Download for Linux<small>AppImage · .deb · x86-64</small></a>
       <a class="btn ghost" href="https://github.com/katalystnord/pagelifter">Source on GitHub<small>GPL-3.0-or-later</small></a>
     </div>
-    <div class="facts"><span>Free software</span><span>No account</span><span>No cloud</span><span>Joyusing ScanMax 320 or any webcam</span></div>
+    <div class="facts"><span>Free software</span><span>No account</span><span>No cloud</span><span>Any camera looking down</span></div>
 
     <div class="hero-fig">
       <figure>
@@ -275,7 +275,7 @@ footer p { margin: 0 0 8px; }
           <button type="button" aria-pressed="true" data-overlay="on">What it found</button>
           <button type="button" aria-pressed="false" data-overlay="off">The photo alone</button>
         </div>
-        <figcaption><b>FIG. 1</b> — The shot as taken: 6528 × 4896, Joyusing ScanMax 320. Drawn over it: the outline and spine PageLifter found. The page stack on the left is left out.</figcaption>
+        <figcaption><b>FIG. 1</b> — The shot as taken, 6528 × 4896. Drawn over it: the outline and spine PageLifter found. The page stack on the left is left out.</figcaption>
       </figure>
       <div class="arrow" aria-hidden="true">→</div>
       <figure>
@@ -296,7 +296,7 @@ footer p { margin: 0 0 8px; }
     </div>
     <div class="body">
       <div class="steps">
-        <div class="step"><div class="label">01 · Capture</div><h3>A full-size still</h3><p>On the ScanMax: 6528 × 4896 in 0.8 s, focused on the live view, without stopping it. Trigger with the button, Space, the scanner's own button, your voice, a timer, or by turning the page.</p></div>
+        <div class="step"><div class="label">01 · Capture</div><h3>A full-size still</h3><p>At the camera's largest size, focused on the live view, without stopping it. Trigger with the button, Space, the camera's own button, your voice, a timer, or by turning the page.</p></div>
         <div class="step"><div class="label">02 · Find</div><h3>Paper, spine, hands</h3><p>The outline of the paper, the spine between the pages, and what holds them down: fingers, finger cots, weights. The page stack of a thick book is left out.</p></div>
         <div class="step"><div class="label">03 · Split</div><h3>One page or two</h3><p>An open book becomes two pages, split at the spine; a single sheet stays one. A page held up toward the camera still counts as a page.</p></div>
         <div class="step"><div class="label">04 · Flatten</div><h3>Undo the curve</h3><p>How far each part of the page is lifted is measured from its edges, then unrolled to its true width. Lines of text are levelled and column sides set upright.</p></div>
@@ -395,9 +395,9 @@ footer p { margin: 0 0 8px; }
     </div>
     <div class="body">
       <dl class="spec">
-        <dt>Cameras</dt><dd>Joyusing ScanMax 320, driven directly: autofocus, full-size stills, its scan button and microphone. Any webcam or document camera pointing straight down (Video4Linux2), at its largest size.</dd>
-        <dt>Capture</dt><dd>On-screen button, Space, the scanner's button, voice ("scan"), timer, or automatic when a page is turned. <span class="mono">ScanMax: 6528 × 4896 in 0.8 s</span></dd>
-        <dt>Calibration</dt><dd>A printed A4 dot sheet measures camera tilt and true scale, one calibration per camera height and per camera. <span class="mono">ScanMax, measured: 347 ppi, 0.36 mm rms</span></dd>
+        <dt>Cameras</dt><dd>Any webcam or document camera pointing straight down, at its largest size, or photos from any camera. Document cameras with a still mode are driven directly: autofocus, full-size stills, their scan button and microphone.</dd>
+        <dt>Capture</dt><dd>On-screen button, Space, the camera's button, voice ("scan"), timer, or automatic when a page is turned.</dd>
+        <dt>Calibration</dt><dd>A printed A4 dot sheet measures camera tilt and true scale, one calibration per camera height and per camera.</dd>
         <dt>Pages</dt><dd>One or two pages per shot, found automatically; outline and spine corrected by dragging. Page stack, cloth covers and holders left out.</dd>
         <dt>Flattening</dt><dd>Page lift measured from the page edges and unrolled to the true width; text lines levelled, column sides set upright. Optional AI flattening (AADD).</dd>
         <dt>Clean-up</dt><dd>Striped finger cots and hands outlined with SAM 2.1 and filled with LaMa; bare fingertips painted with the paper colour. Brightness and contrast set once for the whole book.</dd>
@@ -428,7 +428,7 @@ footer p { margin: 0 0 8px; }
         <div>
           <div class="label">Debian · Ubuntu</div>
           <h3>.deb package</h3>
-          <p>Installs PageLifter, its menu entry and the scanner's access rule.</p>
+          <p>Installs PageLifter, its menu entry and camera access.</p>
           <a class="btn ghost" href="https://github.com/katalystnord/pagelifter/releases/latest">Latest release<small>pagelifter_amd64.deb</small></a>
         </div>
         <div>
@@ -451,10 +451,6 @@ cargo run --release -p pagelifter-app</pre>
     <div>
       <p><b style="color:var(--ink)">PageLifter</b> is made by <a href="https://github.com/katalystnord">Katalyst Nord</a>. Free software under the GNU General Public License, version 3 or later.</p>
       <p><a href="https://github.com/katalystnord/pagelifter">Source</a> · <a href="https://github.com/katalystnord/pagelifter/blob/main/docs/MANUAL.md">Manual</a> · <a href="https://github.com/katalystnord/pagelifter/issues">Issues</a></p>
-    </div>
-    <div>
-      <p>The book on this page is an out-of-copyright 19th-century carpentry manual, shot with PageLifter on a Joyusing ScanMax 320.</p>
-      <p>Joyusing and ScanMax are trademarks of their owner. PageLifter is independent and not affiliated with Joyusing.</p>
     </div>
   </div>
 </footer>

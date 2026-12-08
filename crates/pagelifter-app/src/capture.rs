@@ -130,7 +130,7 @@ impl PageLifterApp {
     pub(crate) fn voice_ui(&mut self, ui: &mut egui::Ui) {
         let pal = Palette::for_dark_mode(ui.ctx().theme() == egui::Theme::Dark);
         let r = ui.selectable_label(self.voice_on, "Voice").on_hover_text(
-            "Say \u{201c}scan\u{201d} to capture. Listens on the scanner's microphone \
+            "Say \u{201c}scan\u{201d} to capture. Listens on the camera's microphone \
                  (choose another in Settings), on this computer only; nothing is recorded.",
         );
         if r.clicked() {
@@ -228,7 +228,7 @@ impl PageLifterApp {
         let camera = match self.camera.as_ref().map(|c| c.kind.clone()) {
             Some(CameraKind::Fake) => "synthetic".to_string(),
             Some(CameraKind::Webcam(name)) => format!("{name} (video frame)"),
-            _ => "Joyusing ScanMax 320 (UVC still)".to_string(),
+            _ => "Document camera (UVC still)".to_string(),
         };
         let shot = NewShot {
             jpeg: &still.frame.jpeg,

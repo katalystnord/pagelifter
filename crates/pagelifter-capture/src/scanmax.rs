@@ -204,9 +204,9 @@ impl Session {
                         .is_ok_and(|dd| dd.vendor_id() == VID && dd.product_id() == PID)
                 });
                 anyhow::bail!(if present {
-                    "ScanMax found but not accessible — install packaging/udev/70-pagelifter-scanmax.rules"
+                    "document camera found but not accessible — install packaging/udev/70-pagelifter-scanmax.rules"
                 } else {
-                    "ScanMax 320 not connected"
+                    "no USB document camera connected"
                 });
             }
         };
@@ -323,7 +323,7 @@ impl Session {
         loop {
             self.ctx.handle_events(Some(Duration::from_millis(20)))?;
             if self.asm.device_gone {
-                anyhow::bail!("ScanMax disconnected");
+                anyhow::bail!("document camera disconnected");
             }
             if self.asm.stopping && self.asm.in_flight == 0 {
                 anyhow::bail!("video stream stopped");

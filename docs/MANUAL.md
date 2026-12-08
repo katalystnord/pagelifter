@@ -1,23 +1,23 @@
 # PageLifter manual
 
-PageLifter scans books with the Joyusing ScanMax 320: you turn the pages, it takes a full-resolution photo of each spread. It then finds the pages, flattens their curve, crops them, reads the text and writes one searchable PDF.
+PageLifter scans books with any camera looking down at them: you turn the pages, it takes a full-resolution photo of each spread. It then finds the pages, flattens their curve, crops them, reads the text and writes one searchable PDF.
 
 This manual is also inside PageLifter: press **Help** in the top bar.
 
 ## Getting started
 
 - The top bar is also the window's title bar: drag an empty part of it to move the window, double-click it to maximise or restore, and use the round buttons at its right to minimise, maximise or close. Drag the window's edges to resize it.
-- Connect the ScanMax, or any webcam or document camera pointed straight down at the mat. The dot by the camera name in the top bar turns green when the live picture runs.
-- **Choosing the camera:** click the camera name in the top bar. The menu lists every camera found, with the size it shoots at; pick one and PageLifter switches to it and remembers it. **Look for cameras again** finds one plugged in later. The ScanMax is driven directly: autofocus, and full-size stills (6528 × 4896) without stopping the live view. Any other camera shoots at its largest size. Up to 4K the live view runs at that size and a shot is taken at once; a larger camera's live view runs smaller, and a shot switches it to its full size for one frame, which takes about 1.5 s while its exposure settles. **Focus** next to it shows what the camera can do: Auto and Manual for a camera with focus control, "fixed" for one without. Calibrate each camera (see **Camera calibration**) for true page sizes; until then PageLifter assumes the camera sees about 62 cm across.
+- Connect a webcam or document camera pointed straight down at the book. The dot by the camera name in the top bar turns green when the live picture runs.
+- **Choosing the camera:** click the camera name in the top bar. The menu lists every camera found, with the size it shoots at; pick one and PageLifter switches to it and remembers it. **Look for cameras again** finds one plugged in later. A document camera with a still mode is driven directly: autofocus, and full-size stills without stopping the live view. Any other camera shoots at its largest size. Up to 4K the live view runs at that size and a shot is taken at once; a larger camera's live view runs smaller, and a shot switches it to its full size for one frame, which takes about 1.5 s while its exposure settles. **Focus** next to it shows what the camera can do: Auto and Manual for a camera with focus control, "fixed" for one without. Calibrate each camera (see **Camera calibration**) for true page sizes; until then PageLifter assumes the camera sees about 62 cm across.
 - There is nothing to choose first. Each shot is split **automatically**: paper clearly wider than tall (an open book or magazine) becomes two pages, split at the spine; anything else one page. A book held with one page raised toward the camera still counts as two pages: that page looks much taller than the other, so the width is compared with the paper's usual height, not its tallest. If a shot comes out wrong, change it afterwards (see **One or two pages** below).
 - Lay the book open on the mat, under the camera.
-- Press **Capture** (bottom left), the **Space** key, or the scanner's own button — or turn on **Voice** and say "scan". Each capture is saved untouched in the project folder at full resolution (6528 × 4896).
+- Press **Capture** (bottom left), the **Space** key, or the camera's own button, if it has one — or turn on **Voice** and say "scan". Each capture is saved untouched in the project folder at full resolution.
 - The project folder is created at the first capture, named after the **Project** title in the top bar. Projects live in ~/Documents/PageLifter.
 - **Open…** (top bar) lists your projects, newest first: open one to look at it or to go on scanning it; new captures go at its end. **New project** starts another.
 
 **Nothing is lost if PageLifter stops.** Every capture is written to the project folder the moment it is taken, and the page list is saved after every change. At the next start, PageLifter opens the project you were working on again with all its pages. If it stopped unexpectedly (a crash, a power cut), it says so, and a capture taken in the very last moment, before the page list was saved, is put back at the end.
 
-**Voice** (bottom bar, next to Trigger): turn it on and say **"scan"** to capture, so both hands stay on the book. PageLifter listens on the scanner's own microphone; the small bar next to "Say “scan”" shows the sound it hears. It works with every trigger. The word is recognised on your computer; nothing is recorded or sent anywhere. Choose another microphone in **Settings → Voice**. Speak the word on its own; it is English "scan", so other words that start with it (scanning) can also capture.
+**Voice** (bottom bar, next to Trigger): turn it on and say **"scan"** to capture, so both hands stay on the book. PageLifter listens on the camera's own microphone if it has one, otherwise the computer's; the small bar next to "Say “scan”" shows the sound it hears. It works with every trigger. The word is recognised on your computer; nothing is recorded or sent anywhere. Choose another microphone in **Settings → Voice**. Speak the word on its own; it is English "scan", so other words that start with it (scanning) can also capture.
 
 **Trigger** (bottom bar):
 
@@ -182,7 +182,7 @@ The camera does not look exactly straight down, and its scale depends on how hig
 
 **One calibration per camera height.** Raising or lowering the arm changes the scale, so keep one calibration for each height and pick the one for where the arm is now. The bottom bar shows which one is in use.
 
-**One set per camera.** A calibration belongs to the camera it was measured with. Choosing another camera in the top bar picks the calibration last used with that camera, or none if it has none yet. Calibrations from other cameras are listed under **Measured with other cameras**, where they can be deleted. Calibrations made before cameras were recorded are offered for every camera. The empty mat goes with the calibration, so each camera has its own; uncalibrated, each camera other than the ScanMax also keeps its own empty mat.
+**One set per camera.** A calibration belongs to the camera it was measured with. Choosing another camera in the top bar picks the calibration last used with that camera, or none if it has none yet. Calibrations from other cameras are listed under **Measured with other cameras**, where they can be deleted. Calibrations made before cameras were recorded are offered for every camera. The empty mat goes with the calibration, so each camera has its own; uncalibrated, each camera also keeps its own empty mat.
 
 - **Each page keeps its calibration:** the one in use when it was taken. Switching calibration only affects new captures. A page's calibration (**This page**, at the top of the Calibration card) can be changed, for that page alone or with the pages after it.
 - **Check with the sheet** (Calibration card) measures the sheet with every saved calibration and tells you which one fits the camera now.

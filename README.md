@@ -1,13 +1,11 @@
 # PageLifter
 
-Open, offline desktop software for overhead and book scanning with a document
-camera. Lift pages off a book into clean, flattened, searchable PDFs.
+Open, offline desktop software for scanning books with any camera looking
+down at them: a webcam, a document camera, or photos from a phone or camera on
+a stand. Lift pages off a book into clean, flattened, searchable PDFs.
 
-First target: the Joyusing ScanMax 320 (a standard UVC camera — no vendor
-driver needed on Linux).
-
-**Status:** in daily use on the ScanMax 320 — capture, page finding,
-flattening, crop, OCR, searchable PDF, camera calibration.
+**Status:** in daily use — capture, page finding, flattening, crop, OCR,
+searchable PDF, camera calibration.
 
 - [docs/MANUAL.md](docs/MANUAL.md) — the user manual (also in the app: **Help**)
 - [ROADMAP.md](ROADMAP.md) — what's next

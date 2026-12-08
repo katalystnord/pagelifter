@@ -1004,7 +1004,7 @@ mod hand_edits {
         let old = r#"{"id": 26, "file": "captures/0026.jpg", "taken_at": "2026-12-07T17:05:16+01:00",
             "trigger": "SpaceKey", "width": 6528, "height": 4896, "bytes": 1,
             "latency_ms": 815, "focus_auto": true, "focus_position": 212,
-            "camera": "Joyusing ScanMax 320 (UVC still)", "replaced": [],
+            "camera": "Document camera (UVC still)", "replaced": [],
             "spine": 0.5371032,
             "outline": {"left": 499.1, "right": 0.0, "top": [0.0, 0.0], "bottom": [773.3, 0.0]}}"#;
         let c: Capture = serde_json::from_str(old).unwrap();

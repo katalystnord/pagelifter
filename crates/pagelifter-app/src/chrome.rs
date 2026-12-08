@@ -214,7 +214,7 @@ impl PageLifterApp {
                     // Camera: which one (a menu of every camera found) and its state.
                     let name = match (self.camera.as_ref().map(|c| &c.kind), &self.source) {
                         (Some(CameraKind::Fake), _) => "Synthetic camera (test)".to_string(),
-                        (_, Some(Source::ScanMax)) => "ScanMax 320".to_string(),
+                        (_, Some(Source::ScanMax)) => "Document camera".to_string(),
                         (_, Some(src)) => src.name(),
                         _ => "Camera".to_string(),
                     };

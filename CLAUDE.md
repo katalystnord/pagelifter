@@ -1,9 +1,15 @@
 # PageLifter — CLAUDE.md
 
-Open, offline, cross-platform **desktop** software for overhead / book
-scanning with a document camera. First target: the **Joyusing ScanMax 320**
-(plain UVC, `3590:0410`). Lift pages off a book into clean, flattened,
-cropped, searchable PDFs. The vendor ships Windows/macOS only.
+**The goal:** software that takes photos of books and turns them into
+beautiful pages. That is all. As universal and as free to tinker with as
+possible: any camera looking down (webcam, document camera, phone or camera on
+a stand, a folder of photos), on Linux, macOS and Windows; GPL-3.0-or-later.
+
+⚑ The ScanMax 320 on the desk is only the test rig. Never scope features,
+fixes, docs, the project page or packaging to it or to this machine. No brand
+names in the UI or on the page, and no defensive disclaimers. Device-specific
+code (the UVC full-size still, the scan button, the udev rule) is an optional
+adapter, never the centre.
 
 Shared principles:
 [kn-development-principles](https://github.com/katalystnord/kn-development-principles)

@@ -1,6 +1,6 @@
 [package]
 name = "pagelifter-capture"
-description = "Camera access for PageLifter: user-space UVC (preview + still) for the Joyusing ScanMax 320, scan button"
+description = "Camera access for PageLifter: webcams and document cameras, full-size UVC stills, scan button"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
