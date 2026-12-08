@@ -1961,10 +1961,19 @@ fn output_choices_and_image_export() {
     let png = std::fs::read(dir.join("0001.png")).unwrap();
     assert_eq!(&png[37..41], b"pHYs");
     assert!(!dir.join("0001.jpg").exists());
-    assert_eq!(
-        image::image_dimensions(dir.join("0001.png")).unwrap(),
-        split[0]
+    // Same size for every page (on by default): both pages at the book's
+    // page size — the height they share, the wider one's width.
+    let d1 = image::image_dimensions(dir.join("0001.png")).unwrap();
+    let d2 = image::image_dimensions(dir.join("0002.png")).unwrap();
+    assert_eq!(d1, d2, "every page one size");
+    assert!(
+        d1.0.abs_diff(split[0].0.max(split[1].0)) <= 1,
+        "{d1:?} {split:?}"
     );
+    assert!(d1.1.abs_diff(split[0].1) <= 1, "{d1:?} {split:?}");
+    open_card(&mut h, "Crop");
+    h.get_by_label_contains("Book page ");
+    h.get_by_label("Same size for every page");
 }
 
 /// Camera calibration end to end on the synthetic camera: the still is the

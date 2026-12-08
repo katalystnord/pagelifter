@@ -931,6 +931,232 @@ pub struct ExportPage {
     pub text: Option<Arc<PageText>>,
     /// The user's crop of this page (fractions), applied here.
     pub crop: Option<pagelifter_core::Crop>,
+    /// Where the page goes in the book's page size (Same size), applied
+    /// here when it has no crop of its own.
+    pub frame: Option<crate::book_size::Frame>,
+}
+
+/// The page scaled and set into the book's page size. What it leaves
+/// uncovered continues the paper beside it, row by row, so no seam shows.
+pub fn framed(img: &DynamicImage, f: crate::book_size::Frame) -> DynamicImage {
+    match img {
+        DynamicImage::ImageLuma8(g) => DynamicImage::ImageLuma8(framed_buf(g, f)),
+        _ => DynamicImage::ImageRgb8(framed_buf(&img.to_rgb8(), f)),
+    }
+}
+
+fn framed_buf<P: image::Pixel<Subpixel = u8> + 'static>(
+    src: &image::ImageBuffer<P, Vec<u8>>,
+    f: crate::book_size::Frame,
+) -> image::ImageBuffer<P, Vec<u8>> {
+    let (w, h) = (
+        ((src.width() as f32 * f.scale).round() as u32).max(1),
+        ((src.height() as f32 * f.scale).round() as u32).max(1),
+    );
+    let scaled = image::imageops::resize(src, w, h, image::imageops::FilterType::CatmullRom);
+    let (x0, y0) = (f.at[0].round() as i64, f.at[1].round() as i64);
+    let mut out = image::ImageBuffer::<P, Vec<u8>>::new(f.size[0], f.size[1]);
+    image::imageops::overlay(&mut out, &scaled, x0, y0);
+    let n = P::CHANNEL_COUNT as usize;
+    let pad_left = x0 > 0;
+    let pad_right = x0 + (w as i64) < f.size[0] as i64;
+    if !(pad_left || pad_right || y0 > 0 || y0 + (h as i64) < f.size[1] as i64) {
+        return out;
+    }
+    // Paper level, per channel, of columns `xs` round each row: the light
+    // quarter (paper, not print), smoothed down the page.
+    const R: i64 = 48;
+    let level = |xs: std::ops::Range<u32>| -> Vec<Vec<f32>> {
+        let xs = xs.start.min(w - 1)..xs.end.clamp(xs.start.min(w - 1) + 1, w);
+        let raw: Vec<Vec<f32>> = (0..h)
+            .map(|y| {
+                (0..n)
+                    .map(|k| {
+                        let mut v: Vec<u8> = xs
+                            .clone()
+                            .map(|x| scaled.get_pixel(x, y).channels()[k])
+                            .collect();
+                        v.sort_unstable();
+                        v[v.len() * 3 / 4] as f32
+                    })
+                    .collect()
+            })
+            .collect();
+        (0..h as i64)
+            .map(|y| {
+                let (lo, hi) = ((y - R).max(0) as usize, (y + R).min(h as i64 - 1) as usize);
+                (0..n)
+                    .map(|k| raw[lo..=hi].iter().map(|r| r[k]).sum::<f32>() / (hi - lo + 1) as f32)
+                    .collect()
+            })
+            .collect()
+    };
+    // The paper a little way in from each side: past the shadow a page has
+    // at its edge (the fold, the cut), before most print.
+    const IN: (u32, u32) = (40, 120);
+    // Full lift over the outer FULL px of the band, fading out by BAND.
+    const BAND: u32 = 56;
+    const FULL: u32 = 32;
+    let left = level(IN.0..IN.1);
+    let right = level(w.saturating_sub(IN.1)..w.saturating_sub(IN.0));
+    // The paper's grain beside each side: pixels 8 px apart (past the
+    // grain's reach) differ by √2 σ; their median absolute difference,
+    // print left out, gives σ without the paper's slower unevenness.
+    let grain_of = |xs: std::ops::Range<u32>, lv: &Vec<Vec<f32>>| -> f32 {
+        let mut d: Vec<f32> = Vec::new();
+        for y in (0..h).step_by(5) {
+            let l = lv[y as usize][0];
+            for x in xs.clone() {
+                let (p, q) = (
+                    scaled.get_pixel(x.min(w - 1), y).channels()[0] as f32,
+                    scaled.get_pixel((x + 8).min(w - 1), y).channels()[0] as f32,
+                );
+                if (p - l).abs() < 15.0 && (q - l).abs() < 15.0 {
+                    d.push((p - q).abs());
+                }
+            }
+        }
+        d.sort_by(f32::total_cmp);
+        d.get(d.len() / 2)
+            .map_or(0.0, |m| m / 0.6745 / std::f32::consts::SQRT_2)
+    };
+    let grain_l = grain_of(IN.0..IN.1.min(w), &left);
+    let grain_r = grain_of(w.saturating_sub(IN.1)..w.saturating_sub(IN.0), &right);
+    // Repeatable noise, σ = 1 (the same page always comes out the same).
+    let noise = |x: u32, y: u32| -> f32 {
+        let mut v = (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ (y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+        let mut sum = 0.0;
+        for _ in 0..3 {
+            v ^= v >> 29;
+            v = v.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            v ^= v >> 32;
+            sum += (v & 0xFFFF) as f32 / 65535.0 - 0.5;
+        }
+        sum * 2.0
+    };
+    // The page's own edge band on a side that gets margin: lifted to the
+    // paper's level, more towards the edge, so the shadow there does not
+    // become a stripe across the margin. Print keeps its contrast.
+    // Its grain is made up too where the page's edge was painted plain.
+    for (pad, lv, grain, band) in [
+        (pad_left, &left, grain_l, 0..BAND.min(w)),
+        (pad_right, &right, grain_r, w.saturating_sub(BAND)..w),
+    ] {
+        if !pad {
+            continue;
+        }
+        for x in band.clone() {
+            let col = level(x..x + 1);
+            // This column's own grain, down it, as for the sides.
+            let own = {
+                let mut d: Vec<f32> = (0..h.saturating_sub(8))
+                    .step_by(3)
+                    .filter_map(|y| {
+                        let l = col[y as usize][0];
+                        let p = scaled.get_pixel(x, y).channels()[0] as f32;
+                        let q = scaled.get_pixel(x, y + 8).channels()[0] as f32;
+                        ((p - l).abs() < 15.0 && (q - l).abs() < 15.0).then_some((p - q).abs())
+                    })
+                    .collect();
+                d.sort_by(f32::total_cmp);
+                d.get(d.len() / 2)
+                    .map_or(0.0, |m| m / 0.6745 / std::f32::consts::SQRT_2)
+            };
+            let missing = (grain * grain - own * own).max(0.0).sqrt();
+            let from_edge = if band.start == 0 { x } else { w - 1 - x };
+            let t = ((BAND - from_edge) as f32 / (BAND - FULL) as f32).min(1.0);
+            let (ox, ok) = (
+                x as i64 + x0,
+                (0..f.size[0] as i64).contains(&(x as i64 + x0)),
+            );
+            if !ok {
+                continue;
+            }
+            for y in 0..h {
+                let oy = y as i64 + y0;
+                if !(0..f.size[1] as i64).contains(&oy) {
+                    continue;
+                }
+                let g = missing
+                    * t
+                    * (0..4)
+                        .flat_map(|i| (0..4).map(move |j| (i, j)))
+                        .map(|(i, j)| noise(ox as u32 + i, oy as u32 + j))
+                        .sum::<f32>()
+                    / 4.0;
+                let px = out.get_pixel_mut(ox as u32, oy as u32);
+                for (k, c) in px.channels_mut().iter_mut().enumerate().take(n) {
+                    // Both levels are light quarters: compare middles.
+                    let paper = lv[y as usize][k] - 0.674 * grain;
+                    let here = col[y as usize][k] - 0.674 * own;
+                    let lift = (paper - here).max(0.0) * t;
+                    *c = (*c as f32 + lift + g).round().clamp(0.0, 255.0) as u8;
+                }
+            }
+        }
+    }
+    for oy in 0..f.size[1] {
+        let sy = (oy as i64 - y0).clamp(0, h as i64 - 1) as usize;
+        let inside_y = (oy as i64) >= y0 && (oy as i64) < y0 + h as i64;
+        for ox in 0..f.size[0] {
+            let sx = ox as i64 - x0;
+            let on_left = if sx < 0 {
+                true
+            } else if sx >= w as i64 {
+                false
+            } else if !inside_y {
+                sx < w as i64 / 2
+            } else {
+                continue;
+            };
+            let (fill, grain) = if on_left {
+                (&left[sy], grain_l)
+            } else {
+                (&right[sy], grain_r)
+            };
+            // The level is the paper's light quarter: its middle lies
+            // 0.674 σ below (σ: its grain).
+            let mid = 0.674 * grain;
+            // Over 4 × 4 pixels, as the paper's grain is (σ stays 1).
+            let g = grain
+                * (0..4)
+                    .flat_map(|i| (0..4).map(move |j| (i, j)))
+                    .map(|(i, j)| noise(ox + i, oy + j))
+                    .sum::<f32>()
+                / 4.0;
+            let px = out.get_pixel_mut(ox, oy);
+            for (k, c) in px.channels_mut().iter_mut().enumerate().take(n) {
+                *c = (fill[k] - mid + g).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    out
+}
+
+/// The page as it goes out: cropped by the user, else set into the book's
+/// page size, else as made; with its text moved to match.
+fn shaped(
+    jpeg: &[u8],
+    text: Option<&PageText>,
+    crop: Option<pagelifter_core::Crop>,
+    frame: Option<crate::book_size::Frame>,
+) -> anyhow::Result<(Vec<u8>, Option<PageText>)> {
+    match (crop, frame) {
+        (Some(c), _) => apply_crop(jpeg, text, c),
+        (None, Some(f)) => {
+            let img = framed(&image::load_from_memory(jpeg)?, f);
+            let mut out = Vec::new();
+            img.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(
+                &mut out, 92,
+            ))?;
+            Ok((
+                out,
+                text.map(|t| t.placed(f.scale, f.at, f.size[0], f.size[1])),
+            ))
+        }
+        (None, None) => Ok((jpeg.to_vec(), text.cloned())),
+    }
 }
 
 /// The cropped page: its JPEG and its text in the crop's pixels.
@@ -1049,6 +1275,9 @@ pub fn spawn_export_images(
                     let png = p.jpeg.with_extension("png");
                     if lossless && png.exists() {
                         let mut img = image::open(&png)?;
+                        if let (None, Some(f)) = (p.crop, p.frame) {
+                            img = framed(&img, f);
+                        }
                         if let Some(c) = p.crop {
                             let (w, h) = (img.width(), img.height());
                             let px = |f: f32, m: u32| {
@@ -1071,10 +1300,7 @@ pub fn spawn_export_images(
                         continue;
                     }
                     let j = std::fs::read(&p.jpeg)?;
-                    let j = match p.crop {
-                        Some(c) => apply_crop(&j, None, c)?.0,
-                        None => j,
-                    };
+                    let j = shaped(&j, None, p.crop, p.frame)?.0;
                     std::fs::write(dir.join(format!("{:04}.jpg", i + 1)), with_dpi(&j, p.ppi))?;
                 }
                 Ok(dir.clone())
@@ -1101,10 +1327,7 @@ pub fn spawn_export(
                 let mut made: Vec<(Vec<u8>, Option<PageText>)> = Vec::new();
                 for p in &pages {
                     let j = std::fs::read(&p.jpeg)?;
-                    made.push(match p.crop {
-                        Some(c) => apply_crop(&j, p.text.as_deref(), c)?,
-                        None => (j, None),
-                    });
+                    made.push(shaped(&j, p.text.as_deref(), p.crop, p.frame)?);
                 }
                 let doc: Vec<pagelifter_export::Page> = pages
                     .iter()
@@ -1112,11 +1335,7 @@ pub fn spawn_export(
                     .map(|(p, (j, t))| pagelifter_export::Page {
                         jpeg: j,
                         ppi: p.ppi,
-                        text: if p.crop.is_some() {
-                            t.as_ref()
-                        } else {
-                            p.text.as_deref()
-                        },
+                        text: t.as_ref(),
                     })
                     .collect();
                 let bytes = pagelifter_export::searchable_pdf(&title, &doc)?;
@@ -1138,6 +1357,52 @@ pub fn spawn_export(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A page set into a wider book page: the margin continues its paper
+    /// (level and grain), and its print is all there.
+    #[test]
+    fn a_page_set_into_the_book_page_keeps_its_print_and_paper() {
+        let mut v = 12345u32;
+        let mut img = RgbImage::from_fn(400, 600, |_, _| {
+            v = v.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            let g = 220 + ((v >> 16) % 7) as u8 - 3; // paper with grain
+            image::Rgb([g, g, g - 6])
+        });
+        for y in 100..500 {
+            for x in 150..380 {
+                if (y / 6) % 2 == 0 {
+                    img.put_pixel(x, y, image::Rgb([30, 30, 30])); // lines of print
+                }
+            }
+        }
+        let f = crate::book_size::Frame {
+            scale: 1.0,
+            size: [480, 600],
+            at: [80.0, 0.0], // a right page: outer edge right, margin left
+        };
+        let out = framed(&DynamicImage::ImageRgb8(img.clone()), f).to_rgb8();
+        assert_eq!(out.dimensions(), (480, 600));
+        // The print is where it was, moved by the margin.
+        for y in (100..500).step_by(12) {
+            assert!(out.get_pixel(150 + 80, y)[0] < 60);
+        }
+        // The margin: the paper's level and grain, no line where it meets.
+        let col = |x: u32| -> (f32, f32) {
+            let v: Vec<f32> = (0..600).map(|y| out.get_pixel(x, y)[0] as f32).collect();
+            let m = v.iter().sum::<f32>() / v.len() as f32;
+            let sd = (v.iter().map(|a| (a - m) * (a - m)).sum::<f32>() / v.len() as f32).sqrt();
+            (m, sd)
+        };
+        for x in [10, 40, 78, 80, 84, 100, 120] {
+            let (m, sd) = col(x);
+            assert!((m - 220.0).abs() < 2.0, "column {x}: {m}");
+            assert!(sd > 0.8 && sd < 4.0, "column {x}: grain {sd}");
+        }
+        assert!(
+            out.get_pixel(20, 300)[2] < out.get_pixel(20, 300)[0],
+            "keeps its tint"
+        );
+    }
 
     #[test]
     fn a_crop_cuts_the_image() {

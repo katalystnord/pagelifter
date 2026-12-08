@@ -136,6 +136,8 @@ The text is always read from the colour page, so the look never changes what is 
 
 ## Crop and reference page
 
+- **Same size for every page** (top of the Crop card, on by default): the pages of a book are all one size, but each comes out of the camera a little different, as the open book lifts them by its own thickness and that thickness changes from front to back. With it on, every page is scaled by its height to the book's page height and set into the book's page width by its outer edge. The width is the widest page's, so no page loses anything; a narrower page gets more margin on its gutter side, filled with its own paper (colour and grain). The card shows the book's page size and how many pages it comes from; it is set once two pages are made and follows every page made after. The page view shows each page in the book's page, as it goes into the PDF and Export images.
+- A page more than 8 % off the book's size (its outline was probably found wrong) is left as made; the card says how many. A page you crop yourself keeps your crop. Off for loose documents, and for a whole spread kept as one image.
 - **Crop:** fold out **Crop** on the rail. While the card is open, the page in view (Page view, Flattened; the card offers to show it) has crop handles: drag an edge or corner of a page, or drag inside to move the crop. The size is shown in mm. Fold the card away when done.
 - With **Whole spread** (Output, right panel) a book spread is one image, so it has one crop round both pages; the spine is drawn as a dashed line. To crop each page on its own, choose **Separate pages**.
 - While a shot is being made again (after a setting changed), its crop waits: the card says so, as the page's size may change.

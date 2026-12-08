@@ -4,6 +4,7 @@
 //! mode tabs; every control visible and labelled (Parallel Universe David).
 
 pub mod autoturn;
+pub mod book_size;
 mod calibration;
 mod capture;
 mod chrome;
@@ -353,6 +354,8 @@ pub struct PageLifterApp {
     /// Cropping to the reference lines each page's text up with the
     /// reference's (same margins), not just centred where its crop was.
     pub align_text: bool,
+    /// Every page of the book made one size (Crop card).
+    pub same_size: bool,
     /// Keep each page lossless as well (PNG), for Export images.
     pub lossless: bool,
     /// Refine flattened pages with the AI model (AADD).
@@ -575,6 +578,7 @@ impl PageLifterApp {
             paint_out_fingers: saved.paint_out_fingers,
             ai_fingers: saved.ai_fingers,
             align_text: saved.align_text,
+            same_size: saved.same_size,
             lossless: saved.lossless,
             ai_flatten: saved.ai_flatten,
             level_lines: saved.level_lines,

@@ -39,6 +39,9 @@ pub struct Palette {
     pub overlay_halo: Color32,
     /// Background of editable text fields, so they read as fields in both themes.
     pub field_bg: Color32,
+    /// The book's page round a page set into it (Same size): paper-like,
+    /// the same in both themes, as the pages are.
+    pub book_page: Color32,
 }
 
 impl Palette {
@@ -59,6 +62,7 @@ impl Palette {
                 overlay: Color32::from_rgb(255, 170, 40),
                 overlay_halo: Color32::from_rgba_unmultiplied(0, 0, 0, 160),
                 field_bg: Color32::from_gray(24),
+                book_page: Color32::from_rgb(226, 224, 217),
             }
         } else {
             Palette {
@@ -76,6 +80,7 @@ impl Palette {
                 overlay: Color32::from_rgb(230, 120, 0),
                 overlay_halo: Color32::from_rgba_unmultiplied(0, 0, 0, 140),
                 field_bg: Color32::from_gray(228),
+                book_page: Color32::from_rgb(226, 224, 217),
             }
         }
     }

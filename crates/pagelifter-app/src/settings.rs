@@ -45,6 +45,8 @@ pub struct Settings {
     pub ai_fingers: bool,
     /// Cropping to the reference places each page by its text block.
     pub align_text: bool,
+    /// Every page of the book made one size (see `book_size`).
+    pub same_size: bool,
     /// Keep each page lossless as well (PNG), for Export images.
     pub lossless: bool,
     pub trigger_mode: TriggerMode,
@@ -85,6 +87,7 @@ impl Default for Settings {
             paint_out_fingers: true,
             ai_fingers: true,
             align_text: true,
+            same_size: true,
             lossless: false,
             trigger_mode: TriggerMode::Manual,
             timer_secs: 4.0,

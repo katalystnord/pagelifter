@@ -2051,15 +2051,20 @@ fn find_spine(work: &GrayImage, top: &[f32], bot: &[f32], x_l: usize, x_r: usize
     let span = x_r - x_l;
     let (a, b) = (x_l + span * 35 / 100, x_l + span * 65 / 100);
     let d: Vec<f32> = (a..=b).map(|x| bot[x] - top[x]).collect();
+    // ⚑ How dark the *paper* is down each column (its light quarter), not
+    // the column's mean: a column of print is darker on average than the
+    // shadow in the fold, and drew the spine to the edge of the text when
+    // the book lay flat (2026-12-08, a spread pressed flat: the spine at
+    // the right page's first column of text, its pages 1116 and 944 px).
     let lum: Vec<f32> = (a..=b)
         .map(|x| {
             let (y0, y1) = (top[x] as u32, bot[x] as u32);
             let (y0, y1) = (y0 + (y1 - y0) / 10, y1 - (y1 - y0) / 10);
-            let n = (y1 - y0).max(1);
-            (y0..y1)
-                .map(|y| work.get_pixel(x as u32, y)[0] as f32)
-                .sum::<f32>()
-                / n as f32
+            let mut v: Vec<u8> = (y0..y1.max(y0 + 1))
+                .map(|y| work.get_pixel(x as u32, y)[0])
+                .collect();
+            v.sort_unstable();
+            v[v.len() * 3 / 4] as f32
         })
         .collect();
     let z = |v: &[f32]| {
@@ -2098,14 +2103,19 @@ fn find_spine(work: &GrayImage, top: &[f32], bot: &[f32], x_l: usize, x_r: usize
     let mut sorted = d.clone();
     sorted.sort_by(f32::total_cmp);
     let depth = sorted[sorted.len() / 2] - d[lo_i];
-    let (s0, s1) = if depth >= SPINE_DIP {
-        (lo_i.saturating_sub(r), (lo_i + r).min(d.len() - 1))
+    let i = if depth >= SPINE_DIP {
+        let (s0, s1) = (lo_i.saturating_sub(r), (lo_i + r).min(d.len() - 1));
+        (s0..=s1)
+            .min_by(|&i, &j| (dz[i] + lz[i]).total_cmp(&(dz[j] + lz[j])))
+            .unwrap()
     } else {
-        (0, d.len() - 1)
+        // No dip (a book lying flat): the page height is the same all the
+        // way across, and z-scored it is only noise. The fold's shadow
+        // alone places the spine.
+        (0..d.len())
+            .min_by(|&i, &j| lz[i].total_cmp(&lz[j]))
+            .unwrap()
     };
-    let i = (s0..=s1)
-        .min_by(|&i, &j| (dz[i] + lz[i]).total_cmp(&(dz[j] + lz[j])))
-        .unwrap();
     a + i
 }
 

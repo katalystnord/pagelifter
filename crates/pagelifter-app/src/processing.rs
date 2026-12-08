@@ -20,6 +20,57 @@ impl PageLifterApp {
         )
     }
 
+    /// The book's page size and where each page made so far goes in it
+    /// (see [`book_size`]), by (capture, page). None when Same size is off,
+    /// for loose documents, or before two pages are made.
+    pub(crate) fn book_frames(&self) -> Option<(book_size::Book, book_size::Frames)> {
+        if !self.same_size || self.profile == Profile::LooseDocuments {
+            return None;
+        }
+        let p = self.project.as_ref()?;
+        let mut keys = Vec::new();
+        let mut made = Vec::new();
+        for c in &p.file.pages {
+            let Some(pr) = self.proc_of(c).and_then(|s| s.pages()) else {
+                continue;
+            };
+            let Some(g) = pr.geometry.as_ref() else {
+                continue; // no outline found: the whole shot, not a page
+            };
+            let ppi = g
+                .rectify
+                .as_ref()
+                .map_or(self.px_per_mm_of(c) * 25.4, |r| r.ppi);
+            let n = pr.pages.len();
+            for (i, fp) in pr.pages.iter().enumerate() {
+                // A spread kept whole, or a page read sideways, is not
+                // one page of the book's shape.
+                if fp.seam.is_some() || fp.sideways.is_some() {
+                    continue;
+                }
+                let side = match (n, i) {
+                    (2, 0) => book_size::Side::Left,
+                    (2, _) => book_size::Side::Right,
+                    _ => book_size::Side::Single,
+                };
+                keys.push((c.id, i));
+                made.push(book_size::Made {
+                    px: [fp.width, fp.height],
+                    ppi,
+                    side,
+                });
+            }
+        }
+        let b = book_size::book(&made);
+        b.size_mm?;
+        let frames = keys
+            .into_iter()
+            .zip(&b.frames)
+            .filter_map(|(k, f)| f.map(|f| (k, f)))
+            .collect();
+        Some((b, frames))
+    }
+
     /// When this capture's pages are a clearly different height from the
     /// pages before it in the book (> 6 %): the camera has probably moved
     /// since the calibration. (this page's height, the pages before, mm).
@@ -260,6 +311,56 @@ impl PageLifterApp {
             .collect()
     }
 
+    /// Where the pages of capture `c` (of these sizes, px) are drawn side
+    /// by side, and with Same size the book's page around each: (page,
+    /// book page). A page with a crop of its own keeps its size.
+    pub(crate) fn page_layout(&self, c: &Capture, sizes: &[[u32; 2]]) -> Vec<(Rect, Option<Rect>)> {
+        const PAGE_GAP: f32 = 60.0;
+        let frames = self.book_frames().map(|(_, f)| f);
+        let mut x = 0.0;
+        sizes
+            .iter()
+            .enumerate()
+            .map(|(i, s)| {
+                let f = frames
+                    .as_ref()
+                    .and_then(|m| m.get(&(c.id, i)).copied())
+                    .filter(|_| c.crops.get(i).copied().flatten().is_none());
+                let size = Vec2::new(s[0] as f32, s[1] as f32);
+                match f {
+                    Some(f) => {
+                        let book = Rect::from_min_size(
+                            Pos2::new(x, 0.0),
+                            Vec2::new(f.size[0] as f32, f.size[1] as f32),
+                        );
+                        let page =
+                            Rect::from_min_size(Pos2::new(x + f.at[0], f.at[1]), size * f.scale);
+                        x += book.width() + PAGE_GAP;
+                        (page, Some(book))
+                    }
+                    None => {
+                        let page = Rect::from_min_size(Pos2::new(x, 0.0), size);
+                        x += size.x + PAGE_GAP;
+                        (page, None)
+                    }
+                }
+            })
+            .collect()
+    }
+
+    /// The book's page around each page of `c` in [`Self::result_textures`]'
+    /// layout (None: Same size is off or not for this page).
+    pub(crate) fn result_frames(&self, c: &Capture) -> Vec<Option<Rect>> {
+        let Some(pr) = self.proc_of(c).and_then(|s| s.pages()) else {
+            return Vec::new();
+        };
+        let sizes: Vec<[u32; 2]> = pr.pages.iter().map(|p| [p.width, p.height]).collect();
+        self.page_layout(c, &sizes)
+            .into_iter()
+            .map(|(_, f)| f)
+            .collect()
+    }
+
     /// The finished pages of capture `c` as textures laid out side by side
     /// in their own pixels — or, while the image corrections are being set
     /// (or the pages remade in them), the preview of them; true then.
@@ -267,7 +368,6 @@ impl PageLifterApp {
         &self,
         c: &Capture,
     ) -> Option<(Vec<(TextureHandle, Rect)>, bool)> {
-        const PAGE_GAP: f32 = 60.0;
         // The Image card's preview of this page, while its look is being
         // set or the pages are being remade in it.
         let preview: Option<Vec<(TextureHandle, Rect)>> = Some(c).and_then(|c| {
@@ -283,18 +383,11 @@ impl PageLifterApp {
                     .is_some_and(|(st, _)| *st == self.stamp_of(c));
             (*pkey == key && *bkey == key && *look == self.look_draft).then_some(())?;
             (self.look_draft != self.look || !made).then_some(())?;
-            let mut x = 0.0;
+            let sizes: Vec<[u32; 2]> = sizes.iter().map(|s| [s[0], s[1]]).collect();
             Some(
                 texs.iter()
-                    .zip(sizes)
-                    .map(|(t, s)| {
-                        let r = Rect::from_min_size(
-                            Pos2::new(x, 0.0),
-                            Vec2::new(s[0] as f32, s[1] as f32),
-                        );
-                        x += s[0] as f32 + PAGE_GAP;
-                        (t.clone(), r)
-                    })
+                    .zip(self.page_layout(c, &sizes))
+                    .map(|(t, (r, _))| (t.clone(), r))
                     .collect(),
             )
         });
@@ -305,19 +398,11 @@ impl PageLifterApp {
                 let pr = st.pages()?;
                 let (stamp, texs) = self.flat_tex.get(&c.id)?;
                 (stamp == st.stamp() && texs.len() == pr.pages.len()).then_some(())?;
-                let mut x = 0.0;
+                let sizes: Vec<[u32; 2]> = pr.pages.iter().map(|p| [p.width, p.height]).collect();
                 Some(
-                    pr.pages
-                        .iter()
-                        .zip(texs)
-                        .map(|(fp, t)| {
-                            let r = Rect::from_min_size(
-                                Pos2::new(x, 0.0),
-                                Vec2::new(fp.width as f32, fp.height as f32),
-                            );
-                            x += fp.width as f32 + PAGE_GAP;
-                            (t.clone(), r)
-                        })
+                    texs.iter()
+                        .zip(self.page_layout(c, &sizes))
+                        .map(|(t, (r, _))| (t.clone(), r))
                         .collect(),
                 )
             })

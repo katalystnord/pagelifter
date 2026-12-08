@@ -9,6 +9,7 @@ impl PageLifterApp {
     /// ScanTailor) instead of the PDF.
     pub(crate) fn start_export(&mut self, ctx: &egui::Context, images: bool) {
         let Some(p) = &self.project else { return };
+        let frames = self.book_frames().map(|(_, f)| f);
         let pages = p
             .file
             .pages
@@ -39,6 +40,7 @@ impl PageLifterApp {
                                 .map_or(ppi, |r| r.ppi),
                             text: texts.get(k).cloned(),
                             crop: c.crops.get(k).copied().flatten(),
+                            frame: frames.as_ref().and_then(|f| f.get(&(c.id, k)).copied()),
                         })
                         .collect::<Vec<_>>(),
                     _ => vec![process::ExportPage {
@@ -46,6 +48,7 @@ impl PageLifterApp {
                         ppi,
                         text: None,
                         crop: None,
+                        frame: None,
                     }],
                 }
             })

@@ -333,6 +333,26 @@ Finger removal (finger cots), blank-page drop, black-border / background
 cleanup, colour / B&W / grey modes, per-page re-shoot and reorder, manual
 correction of every automatic step (visible, not hidden).
 
+- [x] **Same size for every page** (2026-12-08). Five spreads of one book
+      came out 2203–2412 px wide and 3236–3291 tall: the open book lifts
+      its pages by its thickness, which changes through the book, and the
+      width unrolled from the curl varies. Outline and spine were right on
+      all five (checked at full size). `book_size`: the book's height is
+      the median page height; each page is scaled by its height to it and
+      set into the widest page's width by its outer edge (nothing cut; a
+      narrower page gets gutter margin in its own paper's level, tint and
+      grain, its shadowed edge band lifted). A page > 8 % off is left as
+      made and counted. Page view and export alike; Crop card switch, on
+      by default. All ten pages now 2397 × 3262.
+- [x] **Spine in a book lying flat** (2026-12-08): with no dip at the fold
+      the spine went to the first column of text (synthetic spread: pages
+      1116 / 944 px). The fold's darkness is now the paper's (a column's
+      light quarter, print not counted), and without a dip it alone places
+      the spine (now 1020 / 1040). A/B on 21 real shots: spines within
+      4–16 px, all on the fold.
+- [ ] Same size: place by the text block when text is read (Line up the
+      text), for books whose print sits unevenly on the paper.
+
 ## 3b. Book intelligence and voice
 
 Page-number reading with skip/duplicate warnings during scanning,

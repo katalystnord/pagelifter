@@ -157,6 +157,33 @@ impl PageText {
         }
     }
 
+    /// The text of the page scaled by `scale` and put at `at` in a page of
+    /// `w` × `h`: words whose centre falls outside it are dropped.
+    pub fn placed(&self, scale: f32, at: [f32; 2], w: u32, h: u32) -> PageText {
+        let move_q = |q: &Quad| Quad(q.0.map(|p| [p[0] * scale + at[0], p[1] * scale + at[1]]));
+        let moved = PageText {
+            width: w,
+            height: h,
+            lines: self
+                .lines
+                .iter()
+                .map(|l| Line {
+                    quad: move_q(&l.quad),
+                    words: l
+                        .words
+                        .iter()
+                        .map(|wd| Word {
+                            quad: move_q(&wd.quad),
+                            ..wd.clone()
+                        })
+                        .collect(),
+                    ..l.clone()
+                })
+                .collect(),
+        };
+        moved.cropped(0, 0, w, h)
+    }
+
     pub fn text(&self) -> String {
         self.lines
             .iter()

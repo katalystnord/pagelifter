@@ -681,9 +681,18 @@ impl PageLifterApp {
             .filter(|_| self.view_flat)
             .and_then(|(_, c)| self.result_textures(c))
             .map_or((None, false), |(v, p)| (Some(v), p));
+        // Same size: the book's page round each page.
+        let frames: Vec<Option<Rect>> = match (&flat, &capture) {
+            (Some(_), Some((_, c))) => self.result_frames(c),
+            _ => Vec::new(),
+        };
         let flat_size = flat.as_ref().map(|v| {
             v.iter()
-                .fold(Vec2::ZERO, |a, (_, r)| Vec2::new(r.max.x, a.y.max(r.max.y)))
+                .map(|(_, r)| *r)
+                .chain(frames.iter().flatten().copied())
+                .fold(Vec2::ZERO, |a, r| {
+                    Vec2::new(a.x.max(r.max.x), a.y.max(r.max.y))
+                })
         });
         let img_size = flat_size
             .or(tex.as_ref().map(|t| t.resolution_vec2()))
@@ -813,6 +822,25 @@ impl PageLifterApp {
                 let detail = detail.cloned().filter(|_| !previewing);
                 for (i, (t, r)) in pages.iter().enumerate() {
                     let on = Rect::from_min_size(img_rect.min + r.min.to_vec2() * k, r.size() * k);
+                    // In the book's page: its paper round it, and only what
+                    // falls inside it shown (as it goes out).
+                    let page_clip = match frames.get(i).copied().flatten() {
+                        Some(fr) => {
+                            let fr = Rect::from_min_size(
+                                img_rect.min + fr.min.to_vec2() * k,
+                                fr.size() * k,
+                            );
+                            clip.rect_filled(fr, 0.0, pal.book_page);
+                            clip.with_clip_rect(fr.intersect(full))
+                        }
+                        None => clip.clone(),
+                    };
+                    // Screen px per page px (the page may be scaled to the
+                    // book's page).
+                    let kt = capture
+                        .as_ref()
+                        .and_then(|(_, c)| self.proc_of(c)?.pages()?.pages.get(i).map(|p| p.width))
+                        .map_or(k, |w| on.width() / w.max(1) as f32);
                     match detail
                         .as_ref()
                         .and_then(|d| d.get(i))
@@ -821,14 +849,14 @@ impl PageLifterApp {
                         Some(tiles) => {
                             for (tt, tr) in tiles {
                                 let at = Rect::from_min_size(
-                                    on.min + tr.min.to_vec2() * k,
-                                    tr.size() * k,
+                                    on.min + tr.min.to_vec2() * kt,
+                                    tr.size() * kt,
                                 );
-                                clip.image(tt.id(), at, uv_full(), Color32::WHITE);
+                                page_clip.image(tt.id(), at, uv_full(), Color32::WHITE);
                             }
                         }
                         None => {
-                            clip.image(t.id(), on, uv_full(), Color32::WHITE);
+                            page_clip.image(t.id(), on, uv_full(), Color32::WHITE);
                         }
                     }
                     if let Some((_, c)) = &capture {

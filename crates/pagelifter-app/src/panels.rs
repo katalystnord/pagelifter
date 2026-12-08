@@ -377,14 +377,31 @@ impl PageLifterApp {
     pub(crate) fn result_preview(&mut self, ui: &mut egui::Ui, c: &Capture) {
         let w = ui.available_width();
         if let Some((pages, previewing)) = self.result_textures(c) {
+            let frames = self.result_frames(c);
             let size = pages
                 .iter()
-                .fold(Vec2::ZERO, |a, (_, r)| Vec2::new(r.max.x, a.y.max(r.max.y)));
+                .map(|(_, r)| *r)
+                .chain(frames.iter().flatten().copied())
+                .fold(Vec2::ZERO, |a, r| {
+                    Vec2::new(a.x.max(r.max.x), a.y.max(r.max.y))
+                });
             let scale = (w / size.x).min(420.0 / size.y);
             let (rect, _) = ui.allocate_exact_size(size * scale, Sense::hover());
             let painter = ui.painter_at(rect);
-            for (t, r) in &pages {
+            let pal = Palette::for_dark_mode(ui.ctx().theme() == egui::Theme::Dark);
+            for (i, (t, r)) in pages.iter().enumerate() {
                 let r = Rect::from_min_size(rect.min + r.min.to_vec2() * scale, r.size() * scale);
+                let painter = match frames.get(i).copied().flatten() {
+                    Some(f) => {
+                        let f = Rect::from_min_size(
+                            rect.min + f.min.to_vec2() * scale,
+                            f.size() * scale,
+                        );
+                        painter.rect_filled(f, 0.0, pal.book_page);
+                        painter.with_clip_rect(f.intersect(rect))
+                    }
+                    None => painter.clone(),
+                };
                 painter.image(
                     t.id(),
                     r,
@@ -1068,13 +1085,78 @@ impl PageLifterApp {
     }
 
     /// Per flattened page: its crop, the reference page, and cropping to it.
+    /// Same size for every page (Crop card): the switch, the book's page
+    /// size, and the pages left as made.
+    pub(crate) fn same_size_ui(&mut self, ui: &mut egui::Ui) {
+        let pal = Palette::for_dark_mode(ui.ctx().theme() == egui::Theme::Dark);
+        ui.checkbox(&mut self.same_size, "Same size for every page")
+            .on_hover_text(
+                "The pages of a book are all one size, but each comes out of the camera a \
+                 little different (the open book lifts them by its thickness). On: every \
+                 page is scaled by its height to the book's page size and set into its \
+                 width by its outer edge, as shown on the page and as it goes out. A page \
+                 you crop yourself keeps your crop.",
+            );
+        if !self.same_size {
+            return;
+        }
+        if self.profile == Profile::LooseDocuments {
+            ui.label(
+                RichText::new("Not for loose documents: each keeps its own size.")
+                    .weak()
+                    .small(),
+            );
+            return;
+        }
+        match self.book_frames() {
+            Some((b, _)) => {
+                let [w, h] = b.size_mm.unwrap_or_default();
+                ui.label(
+                    RichText::new(format!(
+                        "Book page {w:.0} × {h:.0} mm, from {} pages",
+                        b.counted
+                    ))
+                    .small(),
+                );
+                if b.outliers > 0 {
+                    ui.label(
+                        RichText::new(format!(
+                            "{} page{} more than 8 % off that size {} left as made: \
+                             check {} outline.",
+                            b.outliers,
+                            if b.outliers == 1 { "" } else { "s" },
+                            if b.outliers == 1 { "is" } else { "are" },
+                            if b.outliers == 1 { "its" } else { "their" },
+                        ))
+                        .small()
+                        .color(pal.busy),
+                    );
+                }
+            }
+            None => {
+                ui.label(
+                    RichText::new("The book's page size is set once two pages are made.")
+                        .weak()
+                        .small(),
+                );
+            }
+        }
+    }
+
     pub(crate) fn crop_ui(&mut self, ui: &mut egui::Ui, c: &Capture) {
         let Some(mm) = self.page_mm(c) else { return };
         let reference = self.project.as_ref().and_then(|p| p.file.reference);
+        let book = self.book_frames();
         let n = mm.len();
         for (i, m) in mm.iter().enumerate() {
             let crop = c.crops.get(i).copied().flatten();
-            let size = crop.map_or(*m, |k| [(k[2] - k[0]) * m[0], (k[3] - k[1]) * m[1]]);
+            let framed = book
+                .as_ref()
+                .filter(|(_, f)| crop.is_none() && f.contains_key(&(c.id, i)))
+                .and_then(|(b, _)| b.size_mm);
+            let size = framed.unwrap_or_else(|| {
+                crop.map_or(*m, |k| [(k[2] - k[0]) * m[0], (k[3] - k[1]) * m[1]])
+            });
             let is_ref = reference.is_some_and(|r| r.capture == c.id && r.page == i);
             ui.horizontal_wrapped(|ui| {
                 let spread = self
@@ -1707,6 +1789,8 @@ impl PageLifterApp {
             }
             RailCard::Crop => match c {
                 Some(c) => {
+                    self.same_size_ui(ui);
+                    ui.separator();
                     if self.page_mm(c).is_none() || self.flat_pages(c.id).is_none() {
                         ui.label(
                             RichText::new(
