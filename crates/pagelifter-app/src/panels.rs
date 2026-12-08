@@ -164,8 +164,8 @@ impl PageLifterApp {
             )
             .on_hover_text(
                 "Also keep every page as a PNG, straight from flattening and before the \
-                 Look: Export images then writes PNG files with no JPEG loss, for ScanTailor \
-                 and the like. About 5× the disk space of the JPEG pages (4–7 MB a page); \
+                 Look: Export images then writes PNG files with no JPEG loss, for other \
+                 programs, for example ScanTailor. About 5× the disk space of the JPEG pages (4–7 MB a page); \
                  every page is made again.",
             );
             ui.checkbox(&mut self.skip_blank, "Leave blank pages out of the PDF")
