@@ -168,10 +168,17 @@ impl PageLifterApp {
                  or a folder on the window.",
             )
             .clicked()
-            && let Some(files) = rfd::FileDialog::new()
-                .set_title("Add photos")
-                .add_filter("Photos", EXTENSIONS)
-                .pick_files()
+        {
+            self.pick_photos();
+        }
+    }
+
+    /// The system's file dialog for photos; the chosen ones are added.
+    pub(crate) fn pick_photos(&mut self) {
+        if let Some(files) = rfd::FileDialog::new()
+            .set_title("Add photos")
+            .add_filter("Photos", EXTENSIONS)
+            .pick_files()
         {
             self.start_import(&files);
         }

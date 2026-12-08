@@ -233,6 +233,10 @@ impl PageLifterApp {
                         }
                         CameraStatus::Connecting => (pal.busy, "connecting…".into()),
                         CameraStatus::Stopped => (pal.error, "stopped".into()),
+                        // Not an error: photos can be added instead.
+                        CameraStatus::Failed(m) if m == crate::capture::NO_CAMERA => {
+                            (ui.visuals().weak_text_color(), m.clone())
+                        }
                         CameraStatus::Failed(m) => (pal.error, m.clone()),
                     };
                     ui.label(RichText::new("●").color(dot));
@@ -243,7 +247,10 @@ impl PageLifterApp {
                         if self.config.fake_camera {
                             ui.label("The synthetic test camera (started with --fake-camera).");
                         } else if self.sources.is_empty() {
-                            ui.label("No camera found. Plug one in and look again.");
+                            ui.label(
+                                "No camera found. Plug one in and look again, or use Add \
+                                 photos… for photos taken with a phone or any camera.",
+                            );
                         }
                         for src in &self.sources {
                             let on = self.source.as_ref() == Some(src);
@@ -585,7 +592,12 @@ impl PageLifterApp {
             ui.separator();
             let pages: Vec<Capture> = self.project.as_ref().map(|p| p.file.pages.clone()).unwrap_or_default();
             if pages.is_empty() {
-                ui.label(RichText::new("No pages yet — press Capture, Space or the scan button.").weak());
+                let hint = if self.streaming() {
+                    "No pages yet — press Capture, Space or the scan button, or add photos."
+                } else {
+                    "No pages yet — add photos (top bar), or connect a camera."
+                };
+                ui.label(RichText::new(hint).weak());
                 ui.add_space(96.0);
                 return;
             }

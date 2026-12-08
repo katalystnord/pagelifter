@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// The camera state when none is found.
+pub(crate) const NO_CAMERA: &str = "no camera found";
+
 impl PageLifterApp {
     pub(crate) fn open_camera(&mut self, ctx: &egui::Context) {
         self.camera = None; // drop (and release) the old one first
@@ -27,14 +30,19 @@ impl PageLifterApp {
             Camera::open_fake()
         } else {
             self.sources = pagelifter_capture::sources();
-            let src = self
+            let Some(src) = self
                 .camera_key
                 .as_ref()
                 .and_then(|k| self.sources.iter().find(|s| &s.key() == k))
                 .or(self.sources.first())
                 .cloned()
-                // Nothing found: try the ScanMax anyway, so its error shows.
-                .unwrap_or(Source::ScanMax);
+            else {
+                // No camera: photos can still be added (the live area says so).
+                self.source = None;
+                self.previews = None;
+                self.camera_status = CameraStatus::Failed(NO_CAMERA.into());
+                return;
+            };
             let cam = Camera::open(&src, initial);
             let from = self.source.as_ref().map(Source::key);
             let to = src.key();
@@ -332,6 +340,9 @@ impl PageLifterApp {
         }
         if let Some(e) = &self.error {
             return (pal.error, e.clone());
+        }
+        if matches!(&self.camera_status, CameraStatus::Failed(m) if m == NO_CAMERA) {
+            return (pal.busy, "No camera: add photos, or connect one".into());
         }
         if !self.streaming() {
             return (pal.error, "Camera not ready".into());

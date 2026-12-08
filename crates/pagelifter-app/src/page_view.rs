@@ -900,6 +900,44 @@ impl PageLifterApp {
                     }
                 }
             }
+            (None, None) if matches!(&self.camera_status, CameraStatus::Failed(m) if m == crate::capture::NO_CAMERA) =>
+            {
+                // No camera: say what can be done, with the way to do it.
+                let line = |dy: f32, h: f32| {
+                    Rect::from_center_size(full.center() + Vec2::new(0.0, dy), Vec2::new(520.0, h))
+                };
+                ui.put(
+                    line(-50.0, 30.0),
+                    egui::Label::new(
+                        RichText::new("No camera found")
+                            .size(20.0)
+                            .color(pal.pill_text),
+                    ),
+                );
+                ui.put(
+                    line(-14.0, 40.0),
+                    egui::Label::new(
+                        RichText::new(
+                            "Connect a camera looking down at the book and choose it in \
+                             the top bar, or add photos taken with a phone or any camera.",
+                        )
+                        .size(14.0)
+                        .color(pal.pill_text),
+                    )
+                    .halign(egui::Align::Center),
+                );
+                let r = Rect::from_center_size(
+                    full.center() + Vec2::new(0.0, 26.0),
+                    Vec2::new(160.0, 34.0),
+                );
+                if ui
+                    .put(r, egui::Button::new(RichText::new("Add photos…").size(15.0)))
+                    .on_hover_text("JPEG or PNG photos, or a folder of them. You can also drop them on the window.")
+                    .clicked()
+                {
+                    self.pick_photos();
+                }
+            }
             (None, None) => {
                 let msg = match &self.camera_status {
                     CameraStatus::Failed(m) => format!("Camera not available\n{m}"),

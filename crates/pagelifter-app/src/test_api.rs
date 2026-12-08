@@ -3,6 +3,15 @@
 use super::*;
 
 impl PageLifterApp {
+    /// As if no camera were connected.
+    pub fn no_camera(&mut self) {
+        self.camera = None;
+        self.source = None;
+        self.live = None;
+        self.previews = None;
+        self.camera_status = CameraStatus::Failed(crate::capture::NO_CAMERA.into());
+    }
+
     pub fn page_count(&self) -> usize {
         self.project.as_ref().map_or(0, |p| p.file.pages.len())
     }

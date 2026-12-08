@@ -377,6 +377,10 @@ correction of every automatic step (visible, not hidden).
       white table, grey on grey): needs the page's edge itself (gradients,
       shadow line), not its colour.
 - [ ] HEIC (iPhone's default) photos: not read yet.
+- [x] **No camera** (2026-12-08): with none found, nothing is opened (it
+      used to try the ScanMax and show its USB error); the live area says
+      No camera found with an Add photos… button, the top bar's dot is grey,
+      the status pill and the empty-strip hint point to Add photos.
 - [x] **Faster finger removal** (2026-12-08): a piece of the mask wholly
       inside a larger piece's LaMa window is filled in the same pass (each
       pass 2–3.5 s whatever the hole's size); 0020: 3 passes → 2, 22 → 19 s.
@@ -704,7 +708,8 @@ book-wide consistent size and margins.
       up to 128 capture px away count when smooth (light: texture 1–5;
       print: 8–50). The brown streaks on the page-stack edge of 0018 and
       0021 are gone; print beside the cots of 0005, 0007, 0020 untouched.
-- [ ] **The light thrown through the cot** (0019, 0020): a soft orange
+- [-] **The light thrown through the cot** (0019, 0020; dropped 2026-12-08:
+      a one-off of that session's light, never seen again): a soft orange
       blob 100–250 px past the cot, beyond white paper. It is now in the
       mask, but LaMa paints it orange again from the faintly orange paper
       round it. Tried: a local flat-field (brightened the yellow cover:

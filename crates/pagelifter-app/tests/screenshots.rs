@@ -2598,3 +2598,46 @@ fn photos_added_from_files() {
         .save(out.join("60-photos-added-light.png"))
         .unwrap();
 }
+
+/// No camera at all: the live area says so and offers Add photos; the
+/// camera in the top bar is not shown as an error.
+#[test]
+fn no_camera_offers_add_photos() {
+    let _serial = serial();
+    let root = tempfile::tempdir().unwrap();
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/screenshots");
+    std::fs::create_dir_all(&out).unwrap();
+    let config = AppConfig {
+        fake_camera: true,
+        fake_still: None,
+        projects_root: root.path().join("p"),
+        config_dir: root.path().join("config"),
+        scan_button: false,
+    };
+    for (theme, pref, name) in [
+        (
+            egui::Theme::Light,
+            ThemePref::Light,
+            "61-no-camera-light.png",
+        ),
+        (egui::Theme::Dark, ThemePref::Dark, "61-no-camera-dark.png"),
+    ] {
+        let config = config.clone();
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1400.0, 900.0))
+            .with_theme(theme)
+            .build_eframe(|cc| PageLifterApp::new(cc, config));
+        h.state_mut().theme = pref;
+        h.state_mut().no_camera();
+        for _ in 0..4 {
+            h.step();
+        }
+        h.get_by_label("No camera found");
+        assert_eq!(
+            h.query_all_by_label("Add photos…").count(),
+            2,
+            "top bar and live area"
+        );
+        h.render().unwrap().save(out.join(name)).unwrap();
+    }
+}
