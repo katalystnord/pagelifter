@@ -626,7 +626,17 @@ fn run(
         })
     };
     stage(Stage::Pages);
+    // PAGELIFTER_TIMING=1: each step's time on stderr.
+    let timing = std::env::var_os("PAGELIFTER_TIMING").is_some();
+    let mut lap = Instant::now();
+    let mut mark = |what: &str| {
+        if timing {
+            eprintln!("  {what}: {:.2} s", lap.elapsed().as_secs_f32());
+        }
+        lap = Instant::now();
+    };
     let img = image::open(&job.jpeg).map_err(|e| e.to_string())?.to_rgb8();
+    mark("decode");
     let _ = std::fs::remove_dir_all(&job.dir);
     std::fs::create_dir_all(&job.dir).map_err(|e| e.to_string())?;
     // The pages, flattened and cropped — or the whole capture as one page.
@@ -660,6 +670,7 @@ fn run(
     } else {
         None
     };
+    mark("finger cots");
     let ai_cots = removed.as_ref().map(|r| r.cots.len());
     let (img, finger_mask) = match removed {
         Some(r) => (r.image, Some(r.mask)),
@@ -715,6 +726,7 @@ fn run(
             Err(e) => (vec![img], None, Some(format!("{e:#}"))),
         }
     };
+    mark("find and flatten");
     let note = note.or(ai_note);
     // AI flattening refines pages that were flattened (not a whole capture).
     let (images, note) = if job.ai_flatten && geometry.is_some() {
@@ -740,6 +752,7 @@ fn run(
     } else {
         (images, note)
     };
+    mark("AI flattening");
     // Levelled by the text lines: each page shifted up and down, smoothly,
     // until its lines run level (pagelifter_pages::straighten_text).
     let (mut levelled, mut level_turned, mut level_columns) = (0, 0f32, 0);
@@ -778,6 +791,7 @@ fn run(
     } else {
         images
     };
+    mark("levelling by the lines");
     // A whole spread: the two pages side by side again. As shot, a book
     // spread's halves are told apart at the middle (for page numbers).
     let (images, seams) = match (&images[..], job.output) {
@@ -817,6 +831,7 @@ fn run(
             }
         }
     }
+    mark("orientation");
     // Turned by hand: in place of the automatic turn.
     for (k, (img, t)) in images.iter_mut().zip(&mut turns).enumerate() {
         if let Some(d) = job.turns.get(k).copied().flatten() {
@@ -852,6 +867,7 @@ fn run(
             },
         });
     }
+    mark("write pages");
     let processed = Processed {
         pages,
         geometry,

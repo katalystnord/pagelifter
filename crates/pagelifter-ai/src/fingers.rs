@@ -169,8 +169,16 @@ impl Fingers {
     /// [`Fingers::remove`] with the cots already found ([`find_cots`];
     /// finding them needs no model).
     pub fn remove_cots(&mut self, img: &RgbImage, cots: Vec<Cot>) -> Result<Removed> {
+        let t = std::time::Instant::now();
         let mask = self.mask(img, &cots).context("finger outlines")?;
+        let t_mask = t.elapsed().as_secs_f32();
         let image = self.inpaint(img, &mask).context("painting out")?;
+        if std::env::var_os("PAGELIFTER_TIMING").is_some() {
+            eprintln!(
+                "    outlines {t_mask:.2} s, filling {:.2} s",
+                t.elapsed().as_secs_f32() - t_mask
+            );
+        }
         Ok(Removed { mask, image, cots })
     }
 
@@ -178,7 +186,11 @@ impl Fingers {
     fn mask(&mut self, img: &RgbImage, cots: &[Cot]) -> Result<GrayImage> {
         let (w, h) = img.dimensions();
         let (mw, mh) = ((w / S) as usize, (h / S) as usize);
+        let t = std::time::Instant::now();
         let emb = self.encode(img)?;
+        if std::env::var_os("PAGELIFTER_TIMING").is_some() {
+            eprintln!("    SAM encoder {:.2} s", t.elapsed().as_secs_f32());
+        }
         // The book's middle: the hand is on the far side of the cot.
         let centre = bright_centre(img);
         let mut out = vec![false; mw * mh];
@@ -348,17 +360,26 @@ impl Fingers {
         let m = dilate(&m, mw, mh, 8);
         let (lab, sizes) = components(&m, mw, mh);
         let mut out = img.clone();
-        for id in 1..sizes.len() as u32 {
-            let (mut bx0, mut by0, mut bx1, mut by1) = (usize::MAX, usize::MAX, 0, 0);
-            for (i, &l) in lab.iter().enumerate() {
-                if l == id {
-                    let (x, y) = (i % mw, i / mw);
-                    bx0 = bx0.min(x);
-                    by0 = by0.min(y);
-                    bx1 = bx1.max(x + 1);
-                    by1 = by1.max(y + 1);
-                }
+        // Each piece's box, in one pass.
+        let mut boxes = vec![(usize::MAX, usize::MAX, 0usize, 0usize); sizes.len()];
+        for (i, &l) in lab.iter().enumerate() {
+            if l != 0 {
+                let (x, y) = (i % mw, i / mw);
+                let b = &mut boxes[l as usize];
+                *b = (b.0.min(x), b.1.min(y), b.2.max(x + 1), b.3.max(y + 1));
             }
+        }
+        // Largest first: a small piece inside a larger one's window is
+        // filled with it (each LaMa pass costs 2–3.5 s whatever the hole's
+        // size; 2026-12-08, 0020: a 403 px window of its own).
+        let mut order: Vec<u32> = (1..sizes.len() as u32).collect();
+        order.sort_by_key(|&id| std::cmp::Reverse(sizes[id as usize]));
+        let mut done = vec![false; sizes.len()];
+        for id in order {
+            if done[id as usize] {
+                continue;
+            }
+            let (bx0, by0, bx1, by1) = boxes[id as usize];
             let s = S as usize;
             let (x0, y0, x1, y1) = (bx0 * s, by0 * s, bx1 * s, by1 * s);
             // LaMa sees the window at 512 px: less round the hole keeps
@@ -375,14 +396,31 @@ impl Fingers {
                 continue;
             }
             if let Some(lama) = self.lama.as_mut() {
+                // This piece, and every other wholly inside its window.
+                let mut fill = vec![false; sizes.len()];
+                for (k, b) in boxes.iter().enumerate().skip(1) {
+                    let inside =
+                        b.0 * s >= wx0 && b.1 * s >= wy0 && b.2 * s <= wx1 && b.3 * s <= wy1;
+                    if k == id as usize || (inside && !done[k]) {
+                        fill[k] = true;
+                        done[k] = true;
+                    }
+                }
                 let hole = |gx: usize, gy: usize| {
                     let (qx, qy) = (gx / s, gy / s);
-                    qx < mw && qy < mh && lab[qy * mw + qx] == id
+                    qx < mw && qy < mh && fill[lab[qy * mw + qx] as usize]
                 };
                 let win =
                     image::imageops::crop_imm(&out, wx0 as u32, wy0 as u32, ww as u32, wh as u32)
                         .to_image();
+                let tw = std::time::Instant::now();
                 let filled = lama_fill(lama, &win, |x, y| hole(wx0 + x, wy0 + y))?;
+                if std::env::var_os("PAGELIFTER_TIMING").is_some() {
+                    eprintln!(
+                        "      LaMa window {ww}×{wh}: {:.2} s",
+                        tw.elapsed().as_secs_f32()
+                    );
+                }
                 for y in 0..wh {
                     for x in 0..ww {
                         if hole(wx0 + x, wy0 + y) {

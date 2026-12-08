@@ -377,6 +377,12 @@ correction of every automatic step (visible, not hidden).
       white table, grey on grey): needs the page's edge itself (gradients,
       shadow line), not its colour.
 - [ ] HEIC (iPhone's default) photos: not read yet.
+- [x] **Faster finger removal** (2026-12-08): a piece of the mask wholly
+      inside a larger piece's LaMa window is filled in the same pass (each
+      pass 2–3.5 s whatever the hole's size); 0020: 3 passes → 2, 22 → 19 s.
+      PAGELIFTER_TIMING=1 prints each step's time. Measured per spread (CPU):
+      levelling by the lines 2.3 s, find + flatten 1.4, AI flattening 1.1,
+      SAM encoder 2.9, LaMa 3.5 a pass.
 
 ## 3b. Book intelligence and voice
 
