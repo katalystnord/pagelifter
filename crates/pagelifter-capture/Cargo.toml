@@ -10,7 +10,18 @@ publish.workspace = true
 anyhow.workspace = true
 crossbeam-channel.workspace = true
 log.workspace = true
+image.workspace = true
+
+# Linux: Video4Linux2 for every camera, the scan button through evdev, and
+# full-size UVC stills over libusb.
+[target.'cfg(target_os = "linux")'.dependencies]
 rusb.workspace = true
 v4l.workspace = true
 evdev.workspace = true
-image.workspace = true
+
+# macOS and Windows: cameras through the system's own camera API
+# (AVFoundation, Media Foundation).
+[target.'cfg(target_os = "macos")'.dependencies]
+nokhwa = { version = "0.10.11", default-features = false, features = ["input-avfoundation"] }
+[target.'cfg(target_os = "windows")'.dependencies]
+nokhwa = { version = "0.10.11", default-features = false, features = ["input-msmf"] }

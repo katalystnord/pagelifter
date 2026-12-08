@@ -19,26 +19,11 @@ use v4l::prelude::*;
 use v4l::video::Capture;
 use v4l::{Format, FourCC};
 
-use crate::{CameraStatus, Command, Event, FocusMode, FocusReport, Frame, Still};
+use crate::{CameraInfo, CameraStatus, Command, Event, FocusMode, FocusReport, Frame, Still};
 
 /// V4L2_CID_FOCUS_AUTO and V4L2_CID_FOCUS_ABSOLUTE.
 const CID_FOCUS_AUTO: u32 = 0x009a_090c;
 const CID_FOCUS_ABSOLUTE: u32 = 0x009a_090a;
-
-/// A camera found on the system.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CameraInfo {
-    /// What the camera calls itself.
-    pub name: String,
-    /// The device node, e.g. /dev/video2.
-    pub path: PathBuf,
-    /// Where it is plugged in (stable across reboots for the same port).
-    pub bus: String,
-    /// Its largest frame.
-    pub max: (u32, u32),
-    /// USB vendor and product id, when it is a USB camera.
-    pub usb: Option<(u16, u16)>,
-}
 
 /// Video4Linux2 cameras that can capture frames (metadata and output nodes
 /// are left out), largest first within a camera's nodes.

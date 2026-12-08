@@ -1,21 +1,27 @@
-//! Camera access for PageLifter.
+//! Camera access for PageLifter: any camera looking down at a book.
 //!
-//! The main backend drives the Joyusing ScanMax 320 from user space over
-//! libusb (see RESEARCH.md, "UVC stills on Linux"): an autofocused
-//! 1600×1200 MJPEG preview plus UVC still-image capture (6528×4896) without
-//! restarting the stream, so the lens stays where autofocus put it.
-//! Linux's uvcvideo driver is detached while PageLifter holds the camera and
-//! re-attached when it lets go.
-//!
-//! Any other camera — a webcam or document camera pointed down at the mat —
-//! runs through Video4Linux2 ([`Camera::open`] with [`Source::Webcam`]).
+//! - Linux: every camera through Video4Linux2 ([`Source::Webcam`]). A
+//!   document camera with a UVC still mode (the ScanMax 320 on the desk
+//!   here) is also driven from user space over libusb (see RESEARCH.md,
+//!   "Full-size stills on Linux"): its live view and full-size stills
+//!   without restarting the stream, so the lens stays where autofocus put
+//!   it. Its scan button is read through evdev.
+//! - macOS and Windows: every camera through the system's own camera API
+//!   (AVFoundation, Media Foundation). A scan button that types Space
+//!   works there as the Space key does.
 //!
 //! A synthetic backend ([`Camera::open_fake`]) produces the same events
 //! without hardware, for UI tests and screenshots.
 
+#[cfg(target_os = "linux")]
 mod button;
 mod fake;
+#[cfg(target_os = "linux")]
 mod scanmax;
+#[cfg(target_os = "linux")]
+mod webcam;
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[path = "webcam_os.rs"]
 mod webcam;
 
 use std::thread::JoinHandle;
@@ -23,8 +29,59 @@ use std::time::Duration;
 
 use crossbeam_channel::{Receiver, Sender};
 
+#[cfg(target_os = "linux")]
 pub use button::{ButtonEvent, ScanButton};
-pub use webcam::CameraInfo;
+#[cfg(not(target_os = "linux"))]
+pub use no_button::{ButtonEvent, ScanButton};
+
+/// A camera found on the system.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CameraInfo {
+    /// What the camera calls itself.
+    pub name: String,
+    /// How to open it: the device node on Linux (/dev/video2), the
+    /// system's index or id for it elsewhere.
+    pub path: std::path::PathBuf,
+    /// Where it is plugged in (stable across reboots for the same port),
+    /// or the system's own description of it.
+    pub bus: String,
+    /// Its largest frame ((0, 0): learnt when it is opened).
+    pub max: (u32, u32),
+    /// USB vendor and product id, when known.
+    pub usb: Option<(u16, u16)>,
+}
+
+/// Where the scan button is read only on Linux: elsewhere it types Space,
+/// which PageLifter takes as Capture while it has the focus.
+#[cfg(not(target_os = "linux"))]
+mod no_button {
+    use crossbeam_channel::Receiver;
+
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub enum ButtonEvent {
+        Pressed,
+        Ready,
+        Unavailable(String),
+    }
+
+    pub struct ScanButton {
+        events: Receiver<ButtonEvent>,
+    }
+
+    impl ScanButton {
+        pub fn spawn() -> ScanButton {
+            let (tx, rx) = crossbeam_channel::unbounded();
+            let _ = tx.send(ButtonEvent::Unavailable(
+                "a scan button that types Space captures while PageLifter is in front".into(),
+            ));
+            ScanButton { events: rx }
+        }
+
+        pub fn events(&self) -> &Receiver<ButtonEvent> {
+            &self.events
+        }
+    }
+}
 
 /// Commands sent to a camera thread.
 #[derive(Debug, Clone)]
@@ -142,10 +199,12 @@ impl Source {
         }
     }
 
-    /// What it shoots at, in words: "6528 × 4896 stills".
+    /// What it shoots at, in words: "6528 × 4896 stills" (empty until
+    /// known).
     pub fn size(&self) -> String {
         match self {
             Source::ScanMax => "6528 × 4896 stills".into(),
+            Source::Webcam(c) if c.max.0 == 0 => String::new(),
             Source::Webcam(c) => format!("{} × {}", c.max.0, c.max.1),
         }
     }
@@ -165,15 +224,17 @@ impl Source {
 /// are gone; it is found on the USB bus instead.)
 pub fn sources() -> Vec<Source> {
     let mut out = Vec::new();
+    #[cfg(target_os = "linux")]
     if scanmax::present() {
         out.push(Source::ScanMax);
     }
-    out.extend(
-        webcam::list()
-            .into_iter()
-            .filter(|c| c.usb != Some((scanmax::VID, scanmax::PID)))
-            .map(Source::Webcam),
-    );
+    #[cfg(target_os = "linux")]
+    let others = webcam::list()
+        .into_iter()
+        .filter(|c| c.usb != Some((scanmax::VID, scanmax::PID)));
+    #[cfg(not(target_os = "linux"))]
+    let others = webcam::list().into_iter();
+    out.extend(others.map(Source::Webcam));
     out
 }
 
@@ -191,7 +252,16 @@ impl Camera {
     /// `Event::Status(CameraStatus::Failed(..))`, never as a panic.
     pub fn open_scanmax(initial_focus: FocusMode) -> Camera {
         Self::spawn(CameraKind::ScanMax, move |cmd, ev, pv| {
-            scanmax::run(cmd, ev, pv, initial_focus)
+            #[cfg(target_os = "linux")]
+            scanmax::run(cmd, ev, pv, initial_focus);
+            #[cfg(not(target_os = "linux"))]
+            {
+                let _ = (cmd, pv, initial_focus);
+                let _ = ev.send(Event::Status(CameraStatus::Failed(
+                    "full-size stills over USB are for Linux; choose the camera from the list"
+                        .into(),
+                )));
+            }
         })
     }
 

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PageLifter
+GenericName=Book scanner
+Comment=Photos of a book into flat, clean, searchable pages
+Exec=pagelifter
+Icon=pagelifter
+Terminal=false
+Categories=Graphics;Scanning;Office;
+Keywords=scan;scanner;book;document camera;OCR;PDF;

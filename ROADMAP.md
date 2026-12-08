@@ -71,7 +71,11 @@ Findings go to [RESEARCH.md](RESEARCH.md); the active plan lives in
       out-of-copyright carpentry manual shot on the ScanMax; app screenshots
       from `site_screenshots` (PAGELIFTER_SITE_SHOT). Template and build in
       prototypes/site/.
-- [ ] Release CI: AppImage + .deb built by GitHub Actions on each tag.
+- [~] Release CI (2026-12-08): `.github/workflows/release.yml` builds
+      Linux (AppImage, .deb), macOS (.dmg, Apple silicon, unsigned) and
+      Windows (.zip) on each tag v*, or by hand for a test run; packaging
+      in `packaging/{linux,macos,windows}`. Not yet run on GitHub: the
+      macOS and Windows builds are untested, and code signing is not set up.
 - [x] Licence (2026-12-08): GPL-3.0-or-later. LICENSE, THIRD-PARTY.md
       (`tools/third-party.py`), About and licence in the manual (Help),
       licence line under the Help title.
@@ -325,7 +329,12 @@ can be turned, with seconds-per-spread and OCR accuracy measured.
             camera, are offered for every camera.
       - [ ] Try David's second camera; a camera-height field for cameras
             with a much wider or narrower view.
-      - [ ] Windows and macOS cameras (Media Foundation, AVFoundation).
+      - [~] Windows and macOS cameras (2026-12-08): `webcam_os.rs`, through
+            nokhwa (Apache-2.0) on AVFoundation / Media Foundation, the
+            largest size, MJPEG passed on as it comes; focus control when
+            the camera has one (back to Auto opens it afresh). Linux keeps
+            Video4Linux2, evdev and the USB still driver, now built only
+            there. Compiles for Windows here; not yet run on either system.
 
 ## 3. M2 — Quality
 

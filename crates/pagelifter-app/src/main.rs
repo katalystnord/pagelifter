@@ -1,10 +1,13 @@
-//! PageLifter — open overhead book scanning.
+//! PageLifter — photos of books into beautiful pages.
 //!
 //! Environment (for development and tests):
-//!   PAGELIFTER_FAKE_CAMERA=1      synthetic camera instead of the ScanMax
+//!   PAGELIFTER_FAKE_CAMERA=1      synthetic camera instead of a real one
 //!   PAGELIFTER_PROJECTS=<dir>     where projects are created (default ~/Documents/PageLifter)
 //!   PAGELIFTER_CONFIG=<dir>       settings and calibrations (default ~/.config/pagelifter)
 //!   PAGELIFTER_NO_SCAN_BUTTON=1   don't grab the scanner's HID button
+
+// Windows: a windowed program, without a console window beside it.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() -> eframe::Result {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
