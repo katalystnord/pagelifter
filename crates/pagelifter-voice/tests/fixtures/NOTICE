@@ -1,0 +1,4 @@
+librispeech-light-up.wav: one LibriSpeech utterance ("AFTER EARLY NIGHTFALL THE YELLOW LAMPS
+WOULD LIGHT UP HERE AND THERE THE SQUALID QUARTER OF THE BROTHELS"), as shipped in the test_wavs
+of sherpa-onnx's keyword-spotting model. LibriSpeech (Panayotov et al., 2015), CC BY 4.0,
+https://www.openslr.org/12

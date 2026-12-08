@@ -1,0 +1,15 @@
+PageLifter AI flattening: model
+=============================
+
+aadd_full.onnx is AADD (Axis-Aligned Document Dewarping, AAAI 2026), the full model
+trained with the axis-aligned loss, as published in ONNX form by its authors.
+
+  AADD - Copyright (c) 2023 Tanguy MAGNE
+         Copyright (c) 2026 Chaoyun Wang, I-Chao Shen, Takeo Igarashi, Caigui Jiang
+  Licensed under the MIT License (see LICENSE in this folder; code and weights).
+  https://github.com/chaoyunwang/AADD (code, commit 52f8f41ecd82a455b6ccccd8b567f26556e274d6)
+  Model: https://huggingface.co/Chao-Yun/AADD (revision e7cabf9470705606cd8b09a303d5a8a0a868da5b)
+  sha256 4147438c382a5a97199dfb54e9fa4782d903c0f3840899a06c49ae001946ec1e
+
+Not modified. Input: RGB 0..1, 488 x 712 (W x H). Output: a 31 x 45 backward grid
+(x, y in -1..1). PageLifter's use of it (crates/pagelifter-ai) is its own code.

@@ -1,0 +1,18 @@
+[package]
+name = "pagelifter-voice"
+description = "PageLifter voice capture: say \"scan\" (on-device keyword spotting, sherpa-onnx)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+crossbeam-channel.workspace = true
+log.workspace = true
+cpal = "0.18.2"
+# The shared build: its own ONNX Runtime (1.28) stays in its own library.
+# ⚑ The static build puts that runtime into PageLifter itself, where it
+# replaces the one `ort` (OCR, AI flattening) needs: "API version [31] is
+# not available" (tried 2026-12-05).
+sherpa-onnx = { version = "2.0.3", default-features = false, features = ["shared"] }

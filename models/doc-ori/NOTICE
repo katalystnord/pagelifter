@@ -1,0 +1,13 @@
+PageLifter page orientation: model
+==================================
+
+doc-ori.onnx is PP-LCNet_x1_0_doc_ori, PaddleX's document orientation classifier
+(0 / 90 / 180 / 270 degrees), as published by PaddlePaddle in ONNX form.
+
+  PaddleX / PP-LCNet - Copyright (c) PaddlePaddle Authors. All Rights Reserved.
+  Licensed under the Apache License, Version 2.0 (see LICENSE in this folder).
+  https://huggingface.co/PaddlePaddle/PP-LCNet_x1_0_doc_ori (revision d3b95a6dff5fe8a94f2748e12b61cb26818a0df8)
+  ONNX: https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-LCNet_x1_0_doc_ori_onnx_infer.tar
+        (sha256 274fe4b00126b0b47ef38073fc008d7b71dc67fd2fd742d3c37beb909d4f4f83)
+
+Modifications: inference.onnx renamed to doc-ori.onnx; otherwise unchanged.

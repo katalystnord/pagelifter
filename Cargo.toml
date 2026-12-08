@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = ["crates/pagelifter-capture", "crates/pagelifter-core", "crates/pagelifter-ocr", "crates/pagelifter-export", "crates/pagelifter-pages", "crates/pagelifter-app", "crates/pagelifter-ai", "crates/pagelifter-voice"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+crossbeam-channel = "0.5"
+log = "0.4"
+env_logger = "0.11"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+rusb = "0.9"
+v4l = "0.14"
+evdev = "0.13"
+eframe = "0.38"
+egui = "0.38"
+egui_kittest = "0.38"
+directories = "6"
+
+[profile.dev.package."*"]
+opt-level = 2 # JPEG decode and image work are unbearably slow unoptimised
+
+# Our own pixel loops (flattening, OCR pre/post-processing) are far too slow
+# unoptimised: a real capture took > 30 s to process in a dev/test build.
+[profile.dev.package.pagelifter-pages]
+opt-level = 3
+[profile.dev.package.pagelifter-ocr]
+opt-level = 3
+[profile.dev.package.pagelifter-export]
+opt-level = 2
+[profile.dev.package.pagelifter-ai]
+opt-level = 3

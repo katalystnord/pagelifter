@@ -1,0 +1,14 @@
+# PageLifter: give the logged-in (seat) user access to the Joyusing ScanMax 320
+# input devices, so PageLifter can read — and exclusively grab — the scan button
+# (HID keyboard interface that sends KEY_SPACE) without root.
+# uaccess = ACL for the active local session only; nothing world-readable.
+#
+# Install:  sudo cp 70-pagelifter-scanmax.rules /etc/udev/rules.d/
+#           sudo udevadm control --reload && sudo udevadm trigger
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{idVendor}=="3590", ATTRS{idProduct}=="0410", TAG+="uaccess"
+
+# The raw USB device node (/dev/bus/usb/...), so PageLifter can drive the camera
+# from user space via libusb — needed for UVC still-image capture, which the
+# kernel's uvcvideo driver doesn't implement. PageLifter detaches uvcvideo while
+# it holds the camera and gives it back on exit.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="3590", ATTR{idProduct}=="0410", TAG+="uaccess"

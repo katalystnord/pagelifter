@@ -1,0 +1,27 @@
+# Captures and outputs — never commit scans
+captures/
+output/
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.pdf
+!docs/**/*.png
+!hardware/**/*.png
+# Synthetic test fixtures (rendered, never scans of real material)
+!crates/*/tests/fixtures/*.png
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+# Node
+node_modules/
+dist/
+
+# Rust
+target/
+
+# Models too big for the repository (see their NOTICE for where to get them)
+models/fingers/lama.onnx

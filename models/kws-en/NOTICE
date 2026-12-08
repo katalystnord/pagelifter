@@ -1,0 +1,18 @@
+PageLifter voice capture: keyword spotting model
+==============================================
+
+encoder.int8.onnx, decoder.onnx, joiner.int8.onnx and tokens.txt are the
+sherpa-onnx English keyword-spotting model "sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01"
+(a 3.3 M-parameter streaming Zipformer transducer, BPE units), trained with icefall.
+
+  Copyright (c) Next-gen Kaldi (k2-fsa) authors.
+  Licensed under the Apache License, Version 2.0 (see LICENSE in this folder).
+  https://github.com/k2-fsa/sherpa-onnx (release "kws-models",
+  sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2)
+
+Modifications: none; files renamed (encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx ->
+encoder.int8.onnx, decoder-epoch-12-avg-2-chunk-16-left-64.onnx -> decoder.onnx,
+joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx -> joiner.int8.onnx).
+
+Training data: GigaSpeech XL. Its audio is licensed by SpeechColab for non-commercial
+research and education; the model's weights are released under Apache-2.0.

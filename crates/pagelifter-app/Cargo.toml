@@ -1,0 +1,40 @@
+[package]
+name = "pagelifter-app"
+description = "PageLifter desktop app (egui)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "pagelifter"
+path = "src/main.rs"
+
+[dependencies]
+pagelifter-capture = { path = "../pagelifter-capture" }
+pagelifter-core = { path = "../pagelifter-core" }
+pagelifter-ocr = { path = "../pagelifter-ocr" }
+pagelifter-export = { path = "../pagelifter-export" }
+pagelifter-pages = { path = "../pagelifter-pages" }
+pagelifter-ai = { path = "../pagelifter-ai" }
+pagelifter-voice = { path = "../pagelifter-voice" }
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+crossbeam-channel.workspace = true
+log.workspace = true
+env_logger.workspace = true
+image.workspace = true
+eframe = { workspace = true, features = ["wgpu"] }
+egui.workspace = true
+chrono.workspace = true
+directories.workspace = true
+ureq = "3"
+sha2 = "0.11"
+
+[dev-dependencies]
+egui_kittest = { workspace = true, features = ["eframe", "wgpu"] }
+tempfile = "3"
+# Draws numbered text pages for the page-number test.
+ab_glyph = "0.2"
+epaint_default_fonts = "0.38"

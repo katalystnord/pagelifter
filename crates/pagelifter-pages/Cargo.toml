@@ -1,0 +1,16 @@
+[package]
+name = "pagelifter-pages"
+description = "PageLifter page geometry: find the spread on the mat, split at the spine, flatten and crop each page"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+image.workspace = true
+serde.workspace = true
+pagelifter-core = { path = "../pagelifter-core" }
+
+[dev-dependencies]
+serde_json.workspace = true

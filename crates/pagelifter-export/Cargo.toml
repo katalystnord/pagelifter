@@ -1,0 +1,17 @@
+[package]
+name = "pagelifter-export"
+description = "PageLifter export: searchable PDF (original JPEG + invisible OCR text layer)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+pdf-writer = "0.15"
+miniz_oxide = "0.9"
+pagelifter-ocr = { path = "../pagelifter-ocr" }
+pagelifter-core = { path = "../pagelifter-core" }
+
+[dev-dependencies]
+image.workspace = true
