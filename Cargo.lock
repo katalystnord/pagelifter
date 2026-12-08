@@ -3506,7 +3506,7 @@ dependencies = [
 
 [[package]]
 name = "pagelifter-ai"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "directories",
@@ -3517,7 +3517,7 @@ dependencies = [
 
 [[package]]
 name = "pagelifter-app"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "ab_glyph",
  "anyhow",
@@ -3547,7 +3547,7 @@ dependencies = [
 
 [[package]]
 name = "pagelifter-capture"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -3561,7 +3561,7 @@ dependencies = [
 
 [[package]]
 name = "pagelifter-core"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -3574,7 +3574,7 @@ dependencies = [
 
 [[package]]
 name = "pagelifter-export"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "image",
@@ -3586,7 +3586,7 @@ dependencies = [
 
 [[package]]
 name = "pagelifter-ocr"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "image",
@@ -3598,7 +3598,7 @@ dependencies = [
 
 [[package]]
 name = "pagelifter-pages"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "image",
@@ -3609,7 +3609,7 @@ dependencies = [
 
 [[package]]
 name = "pagelifter-voice"
-version = "0.1.0"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "cpal",
