@@ -213,18 +213,20 @@ impl PageLifterApp {
                     ui.separator();
 
                     // Camera: which one (a menu of every camera found) and its state.
+                    // The synthetic camera given a real document-camera photo
+                    // (the site's screenshots) shows as that camera would.
+                    let fake = matches!(self.camera.as_ref().map(|c| &c.kind), Some(CameraKind::Fake))
+                        && self.config.fake_still.is_none();
                     let name = match (self.camera.as_ref().map(|c| &c.kind), &self.source) {
-                        (Some(CameraKind::Fake), _) => "Synthetic camera (test)".to_string(),
+                        _ if fake => "Synthetic camera (test)".to_string(),
+                        (Some(CameraKind::Fake), _) => "Document camera".to_string(),
                         (_, Some(Source::ScanMax)) => "Document camera".to_string(),
                         (_, Some(src)) => src.name(),
                         _ => "Camera".to_string(),
                     };
                     let (dot, state) = match &self.camera_status {
                         CameraStatus::Streaming { fps, .. } => {
-                            let c = if matches!(
-                                self.camera.as_ref().map(|c| &c.kind),
-                                Some(CameraKind::Fake)
-                            ) {
+                            let c = if fake {
                                 pal.busy
                             } else {
                                 pal.ok
