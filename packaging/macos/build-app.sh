@@ -7,7 +7,7 @@
 #
 # The app holds the program, the native libraries it finds beside itself
 # (rpath @executable_path) and models/, all in Contents/MacOS. It is not
-# signed: the first time, open it with right-click → Open.
+# signed: the first time, open System Settings → Privacy & Security and click Open Anyway
 set -euo pipefail
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
