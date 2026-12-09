@@ -639,6 +639,10 @@ book-wide consistent size and margins.
             bands) that brings it nearest. Carpentry book, left pages' outer
             margin vs the right's: 459→182 (132), 336→235 (88), 376→158 (120)
             px; 100 and 218 unchanged.
+            Same size: a page up to 15 % narrower than the book is framed
+            (padded at the spine; p. 132 came out 8.5 % narrower, its gutter
+            hidden in the fold, print as wide as every left page's); wider
+            stays limited to 8 %.
       - [ ] Stack trim when print runs right up to the stack (full-bleed
             pictures): a depth cue (low flat height over the stack, a knee
             where the top page starts).

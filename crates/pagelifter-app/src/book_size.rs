@@ -61,9 +61,16 @@ pub struct Book {
     pub outliers: usize,
 }
 
-/// Pages further than this (share) from the book's height or width are
-/// left as made.
+/// Pages further than this (share) from the book's height, or wider than
+/// its width by more, are left as made.
 const TOO_FAR: f32 = 0.08;
+/// A page may be narrower than the book by this much and still be framed
+/// (padded at the spine): the fold of a thick book hides part of a page's
+/// gutter margin, never its print. 2026-12-09, carpentry book p. 132,
+/// once the fanned pages were cut off: 8.5 % narrower, its print 1862 px
+/// wide like every left page's (1839–1867), its gutter margin 77 px
+/// against 115–188.
+const TOO_NARROW: f32 = 0.15;
 
 fn median(mut v: Vec<f32>) -> Option<f32> {
     if v.is_empty() {
@@ -97,7 +104,10 @@ pub fn book(pages: &[Made]) -> Book {
     let near_h = |p: &Made| (mm(p, 1) / h - 1.0).abs() <= TOO_FAR;
     let mid_w = median(pages.iter().filter(|p| near_h(p)).map(scaled_w).collect())
         .unwrap_or_else(|| mm(&pages[0], 0));
-    let fits = |p: &Made| near_h(p) && (scaled_w(p) / mid_w - 1.0).abs() <= TOO_FAR;
+    let fits = |p: &Made| {
+        let r = scaled_w(p) / mid_w - 1.0;
+        near_h(p) && (-TOO_NARROW..=TOO_FAR).contains(&r)
+    };
     let w = pages
         .iter()
         .filter(|p| fits(p))
@@ -204,6 +214,21 @@ mod tests {
         assert_eq!(b.outliers, 1);
         assert_eq!(b.frames.last(), Some(&None));
         assert_eq!(b.frames.iter().filter(|f| f.is_some()).count(), 10);
+    }
+
+    /// A page whose gutter the fold hides is padded at the spine; one
+    /// wider than the book by as much (a strip of stack) is not framed.
+    #[test]
+    fn a_page_narrowed_by_the_fold_is_framed_a_wide_one_is_not() {
+        let mut pages = carpentry();
+        pages[6] = page(2121, 3302, Side::Left); // p. 132 after 2026-12-09
+        let b = book(&pages);
+        assert_eq!(b.outliers, 0);
+        let f = b.frames[6].unwrap();
+        assert_eq!(f.at, [0.0, 0.0]);
+        assert!(2121.0 * f.scale < f.size[0] as f32 - 150.0, "{f:?}");
+        pages[6] = page(2700, 3291, Side::Left);
+        assert_eq!(book(&pages).outliers, 1);
     }
 
     #[test]
