@@ -196,6 +196,18 @@ section { padding: 84px 0 0; }
 .chips.small span { font-size: 12.5px; padding: 4px 9px; color: var(--muted); }
 .after-dl { margin-top: 22px; color: var(--muted); font-size: 15.5px; }
 
+/* Download buttons */
+nav a.nav-dl { color: var(--paper); background: var(--ink); padding: 5px 12px; border-radius: 3px; }
+nav a.nav-dl:hover { background: var(--accent); color: #fff; }
+.platforms { margin-top: 12px; font: 12.5px var(--mono); }
+.platforms a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--faint); }
+.platforms a:hover { color: var(--accent); }
+.platforms a + a { margin-left: 1.4em; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.dl .btn small { white-space: nowrap; }
+.from-source { margin-top: 26px; max-width: 560px; }
+.from-source .label { margin-bottom: 8px; }
+
 /* Specification */
 .spec { display: grid; grid-template-columns: 200px 1fr; margin: 0; border-top: 1px solid var(--ink); }
 .spec dt, .spec dd { padding: 14px 0; border-bottom: 1px solid var(--rule); margin: 0; }
@@ -252,8 +264,8 @@ footer p { margin: 0 0 8px; }
       <a href="#how">How it works</a>
       <a href="#more">Examples</a>
       <a href="#spec">Specification</a>
-      <a href="#download">Download</a>
       <a href="https://github.com/katalystnord/pagelifter">GitHub</a>
+      <a class="nav-dl" href="#download">Download</a>
     </nav>
     <button class="theme" type="button" id="theme" aria-label="Switch between light and dark">◐ Theme</button>
   </div>
@@ -267,9 +279,10 @@ footer p { margin: 0 0 8px; }
     <h1>Flat pages from a <em>curved</em> book.</h1>
     <p class="lede">A flatbed wants the book pressed open on the glass, one page at a time. A camera over the book takes a whole spread in a second, but the pages come out curved, with your fingers on them. PageLifter makes them flat: it finds the pages, unrolls the curve, paints out the fingers, reads the text and writes one searchable PDF, all on your own computer.</p>
     <div class="actions">
-      <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">Download for Linux<small>AppImage · .deb · x86-64</small></a>
+      <a class="btn primary" id="dl-main" href="#download">Download for free<small>macOS · Windows · Linux</small></a>
       <a class="btn ghost" href="https://github.com/katalystnord/pagelifter">Source on GitHub<small>GPL-3.0-or-later</small></a>
     </div>
+    <div class="platforms"><a href="#dl-macos">macOS</a><a href="#dl-windows">Windows</a><a href="#dl-linux">Linux</a></div>
     <div class="facts"><span>Free software</span><span>No account</span><span>No cloud</span><span>Any camera looking down, or photos</span></div>
 
     <figure class="views hero-app">
@@ -427,7 +440,7 @@ footer p { margin: 0 0 8px; }
         <dt>Text</dt><dd>PP-OCRv6 on your computer for Latin script, Chinese and Japanese; PP-OCRv5 readers for Cyrillic, Greek and Korean, downloaded when first chosen (8–13 MB).</dd>
         <dt>Checks</dt><dd>Printed page numbers read and followed across the book: skipped or doubled pages are listed. Glare, blank pages, and a camera arm that moved are flagged.</dd>
         <dt>Speed</dt><dd>7.6 s a spread on a 2019 laptop (Core i7-9750H), about 30 s with the AI finger clean-up. Spreads are done in the background while you turn pages.</dd>
-        <dt>Runs on</dt><dd>Linux, x86-64. macOS and Windows builds are being tested. <span class="mono">Built in Rust, egui, ONNX Runtime</span></dd>
+        <dt>Runs on</dt><dd>macOS on Apple silicon; Windows 10 and 11, x64; Linux, x86-64 (Ubuntu 24.04, Debian 13, Fedora 39 or newer). <span class="mono">Built in Rust, egui, ONNX Runtime</span></dd>
         <dt>Privacy</dt><dd>Works offline, without an account. Nothing is sent anywhere. The only downloads are optional, and fetched when you ask: the LaMa fill model and the Cyrillic, Greek and Korean readers.</dd>
         <dt>Licence</dt><dd>GPL-3.0-or-later. The models keep their own licences (Apache-2.0, MIT). <a href="https://github.com/katalystnord/pagelifter/blob/main/THIRD-PARTY.md">Third-party list</a></dd>
       </dl>
@@ -438,30 +451,37 @@ footer p { margin: 0 0 8px; }
     <div class="sec-head">
       <div class="num">§ 06</div>
       <h2>Free, offline, and yours to keep.</h2>
-      <p>No account, no cloud, no upload of your books anywhere. Built for each release by GitHub Actions, with the AI models inside: nothing else to install.</p>
+      <p>No account, no cloud, no upload of your books anywhere. One download per computer, with the AI models inside: nothing else to install. Every release is built from the public source by GitHub Actions.</p>
     </div>
     <div class="body">
       <div class="dl">
-        <div>
-          <div class="label">Any distribution</div>
-          <h3>AppImage</h3>
-          <p>One file. Make it executable and run it.</p>
-          <a class="btn ghost" href="https://github.com/katalystnord/pagelifter/releases/latest">Latest release<small>PageLifter-x86_64.AppImage</small></a>
+        <div id="dl-macos">
+          <div class="label">macOS · Apple silicon</div>
+          <h3>macOS</h3>
+          <p>Open the .dmg and drag PageLifter to Applications. The first time, open it with right-click → Open.</p>
+          <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">Download .dmg<small>v0.8 · Apple silicon</small></a>
         </div>
-        <div>
-          <div class="label">Debian · Ubuntu</div>
-          <h3>.deb package</h3>
-          <p>Installs PageLifter, its menu entry and camera access.</p>
-          <a class="btn ghost" href="https://github.com/katalystnord/pagelifter/releases/latest">Latest release<small>pagelifter_amd64.deb</small></a>
+        <div id="dl-windows">
+          <div class="label">Windows 10 · 11 · x64</div>
+          <h3>Windows</h3>
+          <p>Unpack the .zip anywhere and run PageLifter.exe. No installer. If Windows warns, choose More info → Run anyway.</p>
+          <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">Download .zip<small>v0.8 · x64</small></a>
         </div>
-        <div>
-          <div class="label">From source</div>
-          <h3>Build it</h3>
-          <p>Rust (stable) and libclang.</p>
-          <pre>git clone https://github.com/katalystnord/pagelifter
+        <div id="dl-linux">
+          <div class="label">Linux · x86-64</div>
+          <h3>Linux</h3>
+          <p>The AppImage runs on any distribution: make it executable and run it. The .deb adds a menu entry and camera access.</p>
+          <div class="btn-row">
+            <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">AppImage<small>v0.8 · any distribution</small></a>
+            <a class="btn ghost" href="https://github.com/katalystnord/pagelifter/releases/latest">.deb<small>Debian · Ubuntu</small></a>
+          </div>
+        </div>
+      </div>
+      <div class="from-source">
+        <div class="label">From source · Rust (stable) and libclang</div>
+        <pre>git clone https://github.com/katalystnord/pagelifter
 cd pagelifter
 cargo run --release -p pagelifter-app</pre>
-        </div>
       </div>
       <p class="after-dl">The <a href="https://github.com/katalystnord/pagelifter/blob/main/docs/MANUAL.md">manual</a> covers every control on the screen, from setting up a camera to exporting a book.</p>
     </div>
@@ -492,6 +512,17 @@ cargo run --release -p pagelifter-app</pre>
     root.setAttribute("data-theme", next);
     localStorage.setItem("theme", next);
   });
+  // The main button names the visitor's system; it still leads to all three.
+  (function () {
+    var ua = navigator.userAgent, os = /Mac/.test(ua) ? ["macOS", "macos"]
+      : /Windows/.test(ua) ? ["Windows", "windows"]
+      : /Linux|X11/.test(ua) && !/Android/.test(ua) ? ["Linux", "linux"] : null;
+    if (!os) return;
+    var b = document.getElementById("dl-main");
+    b.firstChild.nodeValue = "Download for " + os[0];
+    b.querySelector("small").textContent = "Free · other systems below";
+    b.href = "#dl-" + os[1];
+  })();
   // FIG. 1: the outline on or off.
   document.querySelectorAll("[data-overlay]").forEach(function (b) {
     b.addEventListener("click", function () {
