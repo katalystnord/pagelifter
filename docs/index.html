@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PageLifter — flat pages from a curved book</title>
-<meta name="description" content="PageLifter is free, offline desktop software for book scanning with a document camera: it finds the pages, flattens their curve, paints out fingers, reads the text and writes a searchable PDF. Linux, GPL-3.0.">
+<meta name="description" content="PageLifter is free, offline software for book scanning with any camera over the book, or photos: it finds the pages, flattens their curve, paints out fingers, reads the text in 23 languages and writes a searchable PDF. GPL-3.0.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <style>
@@ -167,7 +167,6 @@ section { padding: 84px 0 0; }
 .zoom { image-rendering: auto; }
 
 /* App */
-.app .plate { padding: 10px; }
 .only-dark { display: none; }
 :root[data-theme="dark"] .only-dark { display: block; }
 :root[data-theme="dark"] .only-light { display: none; }
@@ -181,6 +180,21 @@ section { padding: 84px 0 0; }
 .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
 .gallery .duo { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; align-items: center; }
 .gallery .duo .pages img { box-shadow: 0 0 0 1px var(--rule); }
+
+/* App screenshot under the opening */
+.hero-app { margin-top: 44px; }
+.hero-app .plate { padding: 10px; }
+
+/* Hard cases */
+.cases { display: grid; gap: 34px; }
+.cases .duo { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; align-items: center; }
+.cases figcaption b { font-family: var(--sans); font-size: 14px; letter-spacing: 0; }
+
+/* Output chips */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips span { font: 14px var(--mono); border: 1px solid var(--rule); background: var(--panel); border-radius: 3px; padding: 6px 12px; }
+.chips.small span { font-size: 12.5px; padding: 4px 9px; color: var(--muted); }
+.after-dl { margin-top: 22px; color: var(--muted); font-size: 15.5px; }
 
 /* Specification */
 .spec { display: grid; grid-template-columns: 200px 1fr; margin: 0; border-top: 1px solid var(--ink); }
@@ -212,7 +226,7 @@ footer p { margin: 0 0 8px; }
   .steps, .gallery, .dl { grid-template-columns: 1fr; }
   .step, .step:not(:nth-child(3n+1)) { padding-left: 0; border-right: 0 !important; }
   .dl > div + div { padding-left: 0; border-left: 0; }
-  .pair { grid-template-columns: 1fr; }
+  .pair, .cases .duo { grid-template-columns: 1fr; }
   .spec { grid-template-columns: 1fr; }
   .spec dt { border-bottom: 0; padding-bottom: 0; }
   footer .wrap { grid-template-columns: 1fr; }
@@ -232,11 +246,11 @@ footer p { margin: 0 0 8px; }
   <div class="wrap">
     <a class="brand" href="#">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9 Q9 6 16 9 Q23 6 29 9 V25 Q23 22 16 25 Q9 22 3 25 Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M16 9 V25" stroke="currentColor" stroke-width="2"/><path d="M5 5 H27" stroke="#c5391a" stroke-width="2" stroke-dasharray="3 2"/></svg>
-      PageLifter <span class="ver">v0.1</span>
+      PageLifter <span class="ver">v0.8</span>
     </a>
     <nav aria-label="Sections">
       <a href="#how">How it works</a>
-      <a href="#app">The app</a>
+      <a href="#more">Examples</a>
       <a href="#spec">Specification</a>
       <a href="#download">Download</a>
       <a href="https://github.com/katalystnord/pagelifter">GitHub</a>
@@ -249,19 +263,38 @@ footer p { margin: 0 0 8px; }
 <div class="wrap">
 
   <section class="hero" style="padding-top:64px">
-    <div class="label">Book scanning with a document camera · Linux · offline</div>
+    <div class="label">Book scanning with any camera · free · offline</div>
     <h1>Flat pages from a <em>curved</em> book.</h1>
-    <p class="lede">PageLifter turns a camera over an open book into a scanner. You turn the pages; it finds them, flattens the curve, paints out the fingers holding them down, reads the text and writes one searchable PDF. Everything runs on your own computer.</p>
+    <p class="lede">A flatbed wants the book pressed open on the glass, one page at a time. A camera over the book takes a whole spread in a second, but the pages come out curved, with your fingers on them. PageLifter makes them flat: it finds the pages, unrolls the curve, paints out the fingers, reads the text and writes one searchable PDF, all on your own computer.</p>
     <div class="actions">
       <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">Download for Linux<small>AppImage · .deb · x86-64</small></a>
       <a class="btn ghost" href="https://github.com/katalystnord/pagelifter">Source on GitHub<small>GPL-3.0-or-later</small></a>
     </div>
-    <div class="facts"><span>Free software</span><span>No account</span><span>No cloud</span><span>Any camera looking down</span></div>
+    <div class="facts"><span>Free software</span><span>No account</span><span>No cloud</span><span>Any camera looking down, or photos</span></div>
 
-    <div class="hero-fig">
+    <figure class="views hero-app">
+      <div class="plate">
+        <div data-view="original">
+          <img class="only-light" src="assets/app-original-light.webp" width="1600" height="1000" alt="PageLifter showing an open book as photographed, with the found outline, corner handles, spine and the two pages marked.">
+          <img class="only-dark" src="assets/app-original-dark.webp" width="1600" height="1000" alt="PageLifter in dark mode showing the photographed spread with the found outline and spine.">
+        </div>
+        <div data-view="flat" hidden>
+          <img class="only-light" src="assets/app-flat-light.webp" width="1600" height="1000" alt="PageLifter showing the two flattened pages.">
+          <img class="only-dark" src="assets/app-flat-dark.webp" width="1600" height="1000" alt="PageLifter in dark mode showing the two flattened pages.">
+        </div>
+      </div>
+      <div class="toggle" role="group" aria-label="View">
+        <button type="button" aria-pressed="true" data-view-btn="original">Original</button>
+        <button type="button" aria-pressed="false" data-view-btn="flat">Flattened</button>
+      </div>
+      <figcaption><b>FIG. 1</b> — The app, with the spread of FIG. 2 open. What was found is drawn on the photo, with handles to correct it: outline, spine, the split into two pages. Live view in the corner, the pages so far along the bottom, every setting on the right. Light or dark follows this page's theme.</figcaption>
+    </figure>
+
+    <div class="label" style="margin-top:56px">One shot, and what comes out of it</div>
+    <div class="hero-fig" style="margin-top:16px">
       <figure>
         <div class="shot" id="shot">
-          <img src="assets/spread-03-raw.webp" width="1600" height="1200" alt="Raw camera shot of an open 19th-century carpentry manual, pages 120 and 121, with the pages curling into the gutter.">
+          <img src="assets/spread-03-raw.webp" width="1600" height="1200" loading="lazy" alt="Raw camera shot of an open 19th-century carpentry manual, pages 120 and 121, with the pages curling into the gutter.">
           <svg viewBox="0 0 1600 1200" aria-hidden="true">
             <polygon class="outline" points="343.5,156.0 354.6,158.8 365.7,158.1 376.8,157.3 387.9,156.5 399.0,155.7 410.1,154.8 421.2,153.9 432.3,152.9 443.3,151.9 454.4,150.9 465.4,149.8 476.5,148.7 487.5,147.5 498.5,146.3 509.5,145.0 520.6,143.8 531.6,142.4 542.6,141.0 553.6,139.6 564.6,138.2 575.5,136.7 586.5,135.2 597.5,133.6 608.4,132.1 619.4,130.7 630.3,129.2 641.3,127.9 652.2,126.6 663.1,125.3 674.0,124.2 684.9,123.2 695.8,122.3 706.7,121.6 717.6,121.0 728.5,120.6 739.3,120.4 750.2,120.3 761.0,120.5 771.8,120.8 782.7,121.4 793.5,122.1 804.3,123.2 815.1,124.4 825.9,125.9 836.6,127.7 847.4,130.0 858.1,132.8 868.9,136.3 879.6,140.5 890.3,145.7 901.0,152.9 904.8,156.2 895.9,974.5 892.0,976.6 881.2,980.7 870.4,983.2 859.6,985.1 848.8,986.8 838.0,988.1 827.2,989.1 816.3,989.8 805.5,990.4 794.7,990.7 783.9,990.9 773.0,990.9 762.2,990.8 751.4,990.5 740.5,990.1 729.7,989.6 718.8,989.0 707.9,988.3 697.0,987.5 686.2,986.7 675.3,985.8 664.4,984.9 653.5,984.0 642.6,983.0 631.7,982.0 620.7,980.9 609.8,979.9 598.9,978.8 587.9,977.7 577.0,976.6 566.0,975.6 555.1,974.5 544.1,973.5 533.1,972.4 522.1,971.5 511.1,970.5 500.1,969.6 489.1,968.7 478.1,967.9 467.1,967.1 456.0,966.4 445.0,965.8 433.9,965.3 422.9,964.8 411.8,964.4 400.7,964.1 389.7,964.0 378.6,963.9 367.5,964.0 356.4,964.1 345.2,964.4 334.2,960.6"/>
             <polygon class="outline" points="904.8,156.2 915.5,166.3 926.2,165.4 937.0,162.9 947.7,160.9 958.4,159.3 969.2,158.1 979.9,157.2 990.6,156.6 1001.3,156.2 1011.9,156.0 1022.6,156.1 1033.3,156.3 1043.9,156.6 1054.6,157.1 1065.2,157.8 1075.8,158.6 1086.5,159.4 1097.1,160.4 1107.7,161.4 1118.3,162.5 1128.9,163.7 1139.4,164.9 1150.0,166.1 1160.6,167.4 1171.2,168.7 1181.7,170.0 1192.3,171.2 1202.8,172.5 1213.3,173.7 1223.9,175.0 1234.4,176.1 1244.9,177.3 1255.4,178.3 1265.9,179.3 1276.4,180.3 1286.9,181.2 1297.4,182.0 1307.9,182.7 1318.3,183.5 1328.8,184.1 1339.3,184.8 1349.7,185.4 1360.2,186.0 1370.6,186.5 1381.0,187.1 1391.5,187.6 1401.9,188.1 1412.3,188.6 1422.7,189.1 1433.1,189.7 1443.5,190.2 1452.0,190.6 1444.0,976.4 1435.5,976.4 1425.1,976.4 1414.7,976.3 1404.3,976.3 1393.8,976.3 1383.4,976.2 1373.0,976.2 1362.5,976.1 1352.0,976.1 1341.6,976.1 1331.1,976.1 1320.6,976.1 1310.1,976.1 1299.7,976.2 1289.2,976.3 1278.6,976.4 1268.1,976.6 1257.6,976.8 1247.1,977.1 1236.5,977.4 1226.0,977.7 1215.5,978.1 1204.9,978.5 1194.3,979.0 1183.8,979.4 1173.2,979.9 1162.6,980.4 1152.0,980.8 1141.4,981.3 1130.8,981.7 1120.2,982.1 1109.6,982.5 1098.9,982.9 1088.3,983.2 1077.7,983.4 1067.0,983.6 1056.4,983.7 1045.7,983.7 1035.1,983.6 1024.4,983.4 1013.7,983.1 1003.0,982.7 992.4,982.2 981.7,981.5 971.0,980.6 960.3,979.6 949.6,978.4 938.9,976.9 928.1,975.3 917.4,973.5 906.7,972.2 895.9,974.5"/>
@@ -275,15 +308,15 @@ footer p { margin: 0 0 8px; }
           <button type="button" aria-pressed="true" data-overlay="on">What it found</button>
           <button type="button" aria-pressed="false" data-overlay="off">The photo alone</button>
         </div>
-        <figcaption><b>FIG. 1</b> — The shot as taken, 6528 × 4896. Drawn over it: the outline and spine PageLifter found. The page stack on the left is left out.</figcaption>
+        <figcaption><b>FIG. 2</b> — The shot as taken, 6528 × 4896. Drawn over it: the outline and spine PageLifter found. The page stack on the left is left out.</figcaption>
       </figure>
       <div class="arrow" aria-hidden="true">→</div>
       <figure>
         <div class="pages">
-          <img src="assets/spread-03-p1.webp" width="882" height="1200" alt="Page 120, flattened: straight lines of text, upright columns.">
-          <img src="assets/spread-03-p2.webp" width="882" height="1200" alt="Page 121, flattened, with its diagrams of forces.">
+          <img src="assets/spread-03-p1.webp" width="882" height="1200" loading="lazy" alt="Page 120, flattened: straight lines of text, upright columns.">
+          <img src="assets/spread-03-p2.webp" width="882" height="1200" loading="lazy" alt="Page 121, flattened, with its diagrams of forces.">
         </div>
-        <figcaption><b>FIG. 2</b> — What comes out: two pages, flat and upright, each 2397 × 3262 px: the book's own page size, the same for every page of it. 7.6 s on a 2019 laptop.</figcaption>
+        <figcaption><b>FIG. 3</b> — What comes out: two pages, flat and upright, each 2397 × 3262 px: the book's own page size, the same for every page of it. 7.6 s on a 2019 laptop.</figcaption>
       </figure>
     </div>
   </section>
@@ -291,17 +324,24 @@ footer p { margin: 0 0 8px; }
   <section id="how">
     <div class="sec-head">
       <div class="num">§ 01</div>
-      <h2>How it works</h2>
-      <p>Each spread goes through the same six steps as soon as it is taken. Every step shows its result on screen and can be corrected by hand, from a dragged spine to a chosen page split.</p>
+      <h2>Three steps from book to PDF.</h2>
+      <p>Set it up once; after that it is turning pages. Each spread is done while you turn to the next.</p>
     </div>
     <div class="body">
       <div class="steps">
-        <div class="step"><div class="label">01 · Capture</div><h3>A full-size still</h3><p>At the camera's largest size, focused on the live view, without stopping it. Trigger with the button, Space, the camera's own button, your voice, a timer, or by turning the page.</p></div>
-        <div class="step"><div class="label">02 · Find</div><h3>Paper, spine, hands</h3><p>The outline of the paper, the spine between the pages, and what holds them down: fingers, finger cots, weights. The page stack of a thick book is left out.</p></div>
+        <div class="step"><div class="label">Step 01</div><h3>Set up</h3><p>Point a camera straight down at the book: a document camera, a webcam on a stand. Or no camera at all: Add photos takes pictures from a phone or any camera. A printed A4 dot sheet gives true size and corrects tilt.</p></div>
+        <div class="step"><div class="label">Step 02</div><h3>Turn the pages</h3><p>Take each spread with the on-screen button, Space, the camera's own button, your voice, a timer, or just by turning the page. What was found is drawn on the photo; drag anything that is wrong.</p></div>
+        <div class="step"><div class="label">Step 03</div><h3>Export</h3><p>One searchable PDF of the whole book, or every page as an image for other programs. Skipped or doubled page numbers are listed before you export.</p></div>
+      </div>
+
+      <div class="label" style="margin:44px 0 12px">What happens to each shot</div>
+      <div class="steps">
+        <div class="step"><div class="label">01 · Capture</div><h3>A full-size still</h3><p>At the camera's largest size, focused on the live view, without stopping it.</p></div>
+        <div class="step"><div class="label">02 · Find</div><h3>Paper, spine, hands</h3><p>The outline of the paper on a dark mat or a table, the spine between the pages, and what holds them down: fingers, finger cots, weights. The page stack of a thick book is left out.</p></div>
         <div class="step"><div class="label">03 · Split</div><h3>One page or two</h3><p>An open book becomes two pages, split at the spine; a single sheet stays one. A page held up toward the camera still counts as a page.</p></div>
         <div class="step"><div class="label">04 · Flatten</div><h3>Undo the curve</h3><p>How far each part of the page is lifted is measured from its edges, then unrolled to its true width. Lines of text are levelled and column sides set upright.</p></div>
         <div class="step"><div class="label">05 · Clean</div><h3>Fingers painted out</h3><p>Striped finger cots and the hands wearing them are outlined (SAM 2.1) and filled from the page around them (LaMa). Bare fingertips get the paper's colour.</p></div>
-        <div class="step"><div class="label">06 · Read &amp; write</div><h3>Text, then PDF</h3><p>The text is read on your computer (PP-OCRv6, 16 languages, å ä ö included), page numbers are checked for skips, and every page goes into one searchable PDF.</p></div>
+        <div class="step"><div class="label">06 · Read &amp; write</div><h3>Text, then PDF</h3><p>The text is read on your computer, in 23 languages, page numbers are followed for skips, and every page goes into one searchable PDF.</p></div>
       </div>
     </div>
   </section>
@@ -309,18 +349,18 @@ footer p { margin: 0 0 8px; }
   <section id="detail">
     <div class="sec-head">
       <div class="num">§ 02</div>
-      <h2>Close-ups</h2>
-      <p>A flattened page is only as good as its worst corner, so the work is checked where it usually fails: into the gutter, and where a finger held the page down.</p>
+      <h2>Checked where it usually fails.</h2>
+      <p>A flattened page is only as good as its worst corner: the gutter, where the page curls away, and the margin where a finger held it down.</p>
     </div>
     <div class="body">
       <div class="pair">
         <figure>
           <div class="plate"><img class="zoom" src="assets/detail-03-gutter.webp" width="900" height="900" loading="lazy" alt="Detail of page 121 at full resolution next to the gutter: straight lines of text and a sharp diagram."></div>
-          <figcaption><b>FIG. 3</b> — Page 121 at 100 %, at the gutter, where FIG. 1 curls most. The lines run straight into the fold.</figcaption>
+          <figcaption><b>FIG. 4</b> — Page 121 at 100 %, at the gutter, where FIG. 2 curls most. The lines run straight into the fold.</figcaption>
         </figure>
         <figure>
           <div class="plate"><img class="zoom" src="assets/detail-05-cot.webp" width="900" height="900" loading="lazy" alt="Detail of page 218 at full resolution where a finger cot held the page: plain margin, engraving of a cornice untouched."></div>
-          <figcaption><b>FIG. 4</b> — Page 218 at 100 %, where an index finger in a cot held the page (FIG. 5). Margin and engraving are clean.</figcaption>
+          <figcaption><b>FIG. 5</b> — Page 218 at 100 %, where an index finger in a cot held the page (FIG. 6). Margin and engraving are clean.</figcaption>
         </figure>
       </div>
       <figure style="margin-top:22px">
@@ -331,81 +371,64 @@ footer p { margin: 0 0 8px; }
             <img src="assets/spread-05-p2.webp" width="882" height="1200" loading="lazy" alt="Page 219 after cleaning: no fingers.">
           </div>
         </div>
-        <figcaption><b>FIG. 5</b> — Two hands holding the book open, a striped cot on each index finger, and the two pages made from it. 28 s with the AI clean-up.</figcaption>
-      </figure>
-    </div>
-  </section>
-
-  <section id="app" class="app">
-    <div class="sec-head">
-      <div class="num">§ 03</div>
-      <h2>The app</h2>
-      <p>Live view, the pages made so far, and every setting are visible at once. Nothing hides behind a mode or a keyboard shortcut: what was found is drawn on the photo, and anything wrong is fixed by dragging it.</p>
-    </div>
-    <div class="body">
-      <figure class="views">
-        <div class="plate">
-          <div data-view="original">
-            <img class="only-light" src="assets/app-original-light.webp" width="1600" height="1000" loading="lazy" alt="PageLifter showing the original shot with the found outline, corner handles and spine.">
-            <img class="only-dark" src="assets/app-original-dark.webp" width="1600" height="1000" loading="lazy" alt="PageLifter in dark mode showing the original shot with the found outline and spine.">
-          </div>
-          <div data-view="flat" hidden>
-            <img class="only-light" src="assets/app-flat-light.webp" width="1600" height="1000" loading="lazy" alt="PageLifter showing the two flattened pages.">
-            <img class="only-dark" src="assets/app-flat-dark.webp" width="1600" height="1000" loading="lazy" alt="PageLifter in dark mode showing the two flattened pages.">
-          </div>
-        </div>
-        <div class="toggle" role="group" aria-label="View">
-          <button type="button" aria-pressed="true" data-view-btn="original">Original</button>
-          <button type="button" aria-pressed="false" data-view-btn="flat">Flattened</button>
-        </div>
-        <figcaption><b>FIG. 6</b> — Page view of the spread in FIG. 1. Original: the outline and spine as found, with handles to correct them. Flattened: the pages as they go into the PDF. Light or dark follows this page's theme.</figcaption>
+        <figcaption><b>FIG. 6</b> — Two hands holding the book open, a striped cot on each index finger, and the two pages made from it. About 30 s with the AI clean-up, on the same laptop.</figcaption>
       </figure>
     </div>
   </section>
 
   <section id="more">
     <div class="sec-head">
+      <div class="num">§ 03</div>
+      <h2>Straight from the camera.</h2>
+      <p>Default settings, no hand corrections. Each one is a spread that trips up a plain crop-and-straighten.</p>
+    </div>
+    <div class="body cases">
+      <figure>
+        <div class="plate duo"><img src="assets/spread-04-raw.webp" width="1600" height="1200" loading="lazy" alt="Raw shot of pages 132 and 133 with a table printed slightly askew."><div class="pages"><img src="assets/spread-04-p1.webp" width="882" height="1200" loading="lazy" alt="Page 132 flattened."><img src="assets/spread-04-p2.webp" width="882" height="1200" loading="lazy" alt="Page 133 flattened, the table upright."></div></div>
+        <figcaption><b>Printed crooked.</b> PP. 132–133: the table sits 1° off the paper. It comes out upright, because pages are levelled by their print, not their edges.</figcaption>
+      </figure>
+      <figure>
+        <div class="plate duo"><img src="assets/spread-02-raw.webp" width="1600" height="1200" loading="lazy" alt="Raw shot of pages 100 and 101, stacked timber."><div class="pages"><img src="assets/spread-02-p1.webp" width="882" height="1200" loading="lazy" alt="Page 100 flattened."><img src="assets/spread-02-p2.webp" width="882" height="1200" loading="lazy" alt="Page 101 flattened."></div></div>
+        <figcaption><b>Print into the fold.</b> PP. 100–101: the text runs right up to the gutter and stays straight there.</figcaption>
+      </figure>
+      <figure>
+        <div class="plate duo"><img src="assets/spread-01-raw.webp" width="1600" height="1200" loading="lazy" alt="Raw shot of pages 88 and 89, forms of roofs."><div class="pages"><img src="assets/spread-01-p1.webp" width="882" height="1200" loading="lazy" alt="Page 88 flattened."><img src="assets/spread-01-p2.webp" width="882" height="1200" loading="lazy" alt="Page 89 flattened."></div></div>
+        <figcaption><b>Fine engraving.</b> PP. 88–89: hatching a hair apart, unrolled without smearing.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="output">
+    <div class="sec-head">
       <div class="num">§ 04</div>
-      <h2>More examples</h2>
-      <p>Straight from the camera, default settings, no hand corrections.</p>
+      <h2>Take the pages anywhere.</h2>
+      <p>One searchable PDF for reading and searching: the page image with its text laid underneath. Or every page as an image with its true resolution, ready for other programs, for example ScanTailor.</p>
     </div>
     <div class="body">
-      <div class="gallery">
-        <figure>
-          <div class="duo"><img src="assets/spread-01-raw.webp" width="1600" height="1200" loading="lazy" alt="Raw shot of pages 88 and 89, forms of roofs."><div class="pages"><img src="assets/spread-01-p1.webp" width="882" height="1200" loading="lazy" alt="Page 88 flattened."><img src="assets/spread-01-p2.webp" width="882" height="1200" loading="lazy" alt="Page 89 flattened."></div></div>
-          <figcaption><b>PP. 88–89</b> — Forms of roofs. Fine engraved hatching kept sharp.</figcaption>
-        </figure>
-        <figure>
-          <div class="duo"><img src="assets/spread-02-raw.webp" width="1600" height="1200" loading="lazy" alt="Raw shot of pages 100 and 101, stacked timber."><div class="pages"><img src="assets/spread-02-p1.webp" width="882" height="1200" loading="lazy" alt="Page 100 flattened."><img src="assets/spread-02-p2.webp" width="882" height="1200" loading="lazy" alt="Page 101 flattened."></div></div>
-          <figcaption><b>PP. 100–101</b> — Stacked timber. Text runs straight up to the fold.</figcaption>
-        </figure>
-        <figure>
-          <div class="duo"><img src="assets/spread-04-raw.webp" width="1600" height="1200" loading="lazy" alt="Raw shot of pages 132 and 133 with a table printed slightly askew."><div class="pages"><img src="assets/spread-04-p1.webp" width="882" height="1200" loading="lazy" alt="Page 132 flattened."><img src="assets/spread-04-p2.webp" width="882" height="1200" loading="lazy" alt="Page 133 flattened, the table upright."></div></div>
-          <figcaption><b>PP. 132–133</b> — A table printed 1° off the paper comes out upright: pages are levelled by their print, not their edges.</figcaption>
-        </figure>
-      </div>
+      <div class="chips"><span>PDF, searchable</span><span>JPEG</span><span>PNG, lossless</span><span>One page or the whole spread</span></div>
+      <div class="label" style="margin:30px 0 10px">Text read in 23 languages</div>
+      <div class="chips small"><span>Swedish</span><span>English</span><span>Danish</span><span>Norwegian</span><span>Finnish</span><span>Icelandic</span><span>German</span><span>Dutch</span><span>French</span><span>Spanish</span><span>Italian</span><span>Portuguese</span><span>Polish</span><span>Czech</span><span>Russian</span><span>Ukrainian</span><span>Belarusian</span><span>Bulgarian</span><span>Serbian</span><span>Greek</span><span>Korean</span><span>Chinese</span><span>Japanese</span></div>
     </div>
   </section>
 
   <section id="spec">
     <div class="sec-head">
       <div class="num">§ 05</div>
-      <h2>Specification</h2>
-      <p>What it does, in figures.</p>
+      <h2>What it does, in figures.</h2>
     </div>
     <div class="body">
       <dl class="spec">
-        <dt>Cameras</dt><dd>Any webcam or document camera pointing straight down, at its largest size, or photos from any camera. Document cameras with a still mode are driven directly: autofocus, full-size stills, their scan button and microphone.</dd>
+        <dt>Cameras</dt><dd>Any webcam or document camera pointing straight down, at its largest size, or photos from any camera or phone (JPEG, PNG). Document cameras with a still mode are driven directly: autofocus, full-size stills, their scan button and microphone.</dd>
         <dt>Capture</dt><dd>On-screen button, Space, the camera's button, voice ("scan"), timer, or automatic when a page is turned.</dd>
         <dt>Calibration</dt><dd>A printed A4 dot sheet measures camera tilt and true scale, one calibration per camera height and per camera.</dd>
-        <dt>Pages</dt><dd>One or two pages per shot, found automatically; outline and spine corrected by dragging. Page stack, cloth covers and holders left out. Every page of a book comes out one size: scaled by its height, set in by its outer edge, nothing cut.</dd>
+        <dt>Pages</dt><dd>One or two pages per shot, found on a dark mat or a table; outline and spine corrected by dragging. Page stack, cloth covers and holders left out. Every page of a book comes out one size: scaled by its height, set in by its outer edge, nothing cut.</dd>
         <dt>Flattening</dt><dd>Page lift measured from the page edges and unrolled to the true width; text lines levelled, column sides set upright. Optional AI flattening (AADD).</dd>
         <dt>Clean-up</dt><dd>Striped finger cots and hands outlined with SAM 2.1 and filled with LaMa; bare fingertips painted with the paper colour. Brightness and contrast set once for the whole book.</dd>
-        <dt>Text</dt><dd>PP-OCRv6 on your computer, 16 languages: Swedish, English, Danish, Norwegian, Finnish, Icelandic, German, Dutch, French, Spanish, Italian, Portuguese, Polish, Czech, Chinese, Japanese.</dd>
+        <dt>Text</dt><dd>PP-OCRv6 on your computer for Latin script, Chinese and Japanese; PP-OCRv5 readers for Cyrillic, Greek and Korean, downloaded when first chosen (8–13 MB).</dd>
         <dt>Checks</dt><dd>Printed page numbers read and followed across the book: skipped or doubled pages are listed. Glare, blank pages, and a camera arm that moved are flagged.</dd>
-        <dt>Output</dt><dd>One searchable PDF (page image with the text laid under it). Every page as JPEG with its true resolution, or lossless PNG, ready for other programs, for example ScanTailor.</dd>
-        <dt>Runs on</dt><dd>Linux, x86-64. Windows and macOS are planned. <span class="mono">Built in Rust, egui, ONNX Runtime</span></dd>
-        <dt>Privacy</dt><dd>Works offline, without an account. Nothing is sent anywhere; the one optional download is the LaMa fill model.</dd>
+        <dt>Speed</dt><dd>7.6 s a spread on a 2019 laptop (Core i7-9750H), about 30 s with the AI finger clean-up. Spreads are done in the background while you turn pages.</dd>
+        <dt>Runs on</dt><dd>Linux, x86-64. macOS and Windows builds are being tested. <span class="mono">Built in Rust, egui, ONNX Runtime</span></dd>
+        <dt>Privacy</dt><dd>Works offline, without an account. Nothing is sent anywhere. The only downloads are optional, and fetched when you ask: the LaMa fill model and the Cyrillic, Greek and Korean readers.</dd>
         <dt>Licence</dt><dd>GPL-3.0-or-later. The models keep their own licences (Apache-2.0, MIT). <a href="https://github.com/katalystnord/pagelifter/blob/main/THIRD-PARTY.md">Third-party list</a></dd>
       </dl>
     </div>
@@ -414,8 +437,8 @@ footer p { margin: 0 0 8px; }
   <section id="download">
     <div class="sec-head">
       <div class="num">§ 06</div>
-      <h2>Download</h2>
-      <p>Built for each release by GitHub Actions. The AI models are inside; nothing else to install.</p>
+      <h2>Free, offline, and yours to keep.</h2>
+      <p>No account, no cloud, no upload of your books anywhere. Built for each release by GitHub Actions, with the AI models inside: nothing else to install.</p>
     </div>
     <div class="body">
       <div class="dl">
@@ -440,6 +463,7 @@ cd pagelifter
 cargo run --release -p pagelifter-app</pre>
         </div>
       </div>
+      <p class="after-dl">The <a href="https://github.com/katalystnord/pagelifter/blob/main/docs/MANUAL.md">manual</a> covers every control on the screen, from setting up a camera to exporting a book.</p>
     </div>
   </section>
 
@@ -449,8 +473,11 @@ cargo run --release -p pagelifter-app</pre>
 <footer>
   <div class="wrap">
     <div>
-      <p><b style="color:var(--ink)">PageLifter</b> is made by <a href="https://github.com/katalystnord">Katalyst Nord</a>. Free software under the GNU General Public License, version 3 or later.</p>
+      <p><b style="color:var(--ink)">PageLifter</b> is made by <a href="https://github.com/katalystnord">Katalyst Nord</a>, Stockholm. Free software under the GNU General Public License, version 3 or later.</p>
       <p><a href="https://github.com/katalystnord/pagelifter">Source</a> · <a href="https://github.com/katalystnord/pagelifter/blob/main/docs/MANUAL.md">Manual</a> · <a href="https://github.com/katalystnord/pagelifter/issues">Issues</a></p>
+    </div>
+    <div>
+      <p>Built on open models, with thanks: PP-OCR and PP-LCNet (PaddlePaddle), SAM 2.1 (Meta), MI-GAN (Picsart AI Research), LaMa (Samsung AI), AADD, and sherpa-onnx (k2-fsa).</p>
     </div>
   </div>
 </footer>
