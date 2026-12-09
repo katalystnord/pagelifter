@@ -38,7 +38,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      # No build cache: a restored target/ skips the sherpa-onnx build script,
+      # whose downloaded libraries (target/sherpa-onnx-prebuilt) are not in the
+      # cache, and Windows then fails to link. Releases are rare; build clean.
 
       - name: System libraries (Linux)
         if: runner.os == 'Linux'
