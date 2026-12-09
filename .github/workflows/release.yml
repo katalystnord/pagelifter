@@ -24,9 +24,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04
+          # 24.04: ONNX Runtime's prebuilt library needs glibc 2.38 or newer
+          # (22.04 has 2.35 and fails to link), so the packages run on
+          # Ubuntu 24.04, Debian 13, Fedora 39 and newer.
+          - os: ubuntu-24.04
             name: linux
-          - os: macos-14
+          # Apple silicon. macos-14 was refused ("configuration not supported").
+          - os: macos-latest
             name: macos
           - os: windows-latest
             name: windows
