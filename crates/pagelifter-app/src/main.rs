@@ -1,5 +1,7 @@
 //! PageLifter — photos of books into beautiful pages.
 //!
+//! `pagelifter --help` for the command line (pages without the window).
+//!
 //! Environment (for development and tests):
 //!   PAGELIFTER_FAKE_CAMERA=1      synthetic camera instead of a real one
 //!   PAGELIFTER_PROJECTS=<dir>     where projects are created (default ~/Documents/PageLifter)
@@ -10,8 +12,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() -> eframe::Result {
-    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info,ort=error"))
-        .init();
+    // PageLifter's own notes; only warnings from the libraries beneath it.
+    env_logger::Builder::from_env(
+        env_logger::Env::default().default_filter_or("warn,pagelifter=info,ort=error"),
+    )
+    .init();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(code) = pagelifter_app::cli::run(&args) {
+        std::process::exit(code);
+    }
     let config = pagelifter_app::AppConfig::from_env();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()

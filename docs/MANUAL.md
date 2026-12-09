@@ -207,6 +207,12 @@ With a calibration in use, the live view and the photos as shot can show a **mil
 
 A project folder holds captures (the untouched photos and the pages made from them), output (the PDFs) and project.json.
 
+## Command line
+
+PageLifter also makes pages without its window, for scripts and for many photos at once: **pagelifter --pages OUT_DIR PHOTO.jpg…**
+
+Each photo's pages go to a folder of the photo's name in OUT_DIR, as p1.jpg, p2.jpg and result.json (what was found). They are made as the app makes them with its default settings, using the active camera calibration when its size matches the photo. Options: **--ai** adds AI flattening; **--text English** (or another language from the Text card) also reads the text into p1.txt, p2.txt…; **--one-page** treats each photo as a single page. The exit status is 0 when every photo gave pages. **pagelifter --help** lists all of this. On Windows, run PageLifter.exe from a command prompt; on macOS the program is PageLifter.app/Contents/MacOS/pagelifter.
+
 ## Keyboard
 
 Every shortcut is also a button on screen.

@@ -70,6 +70,11 @@ jobs:
         shell: bash
         run: packaging/windows/build-zip.sh "$VERSION"
 
+      # The packaged program, run: its libraries and models must all load.
+      - name: Smoke test
+        shell: bash
+        run: packaging/smoke-test.sh ${{ matrix.name }}
+
       - uses: actions/upload-artifact@v4
         with:
           name: pagelifter-${{ matrix.name }}

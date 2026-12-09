@@ -71,11 +71,21 @@ Findings go to [RESEARCH.md](RESEARCH.md); the active plan lives in
       out-of-copyright carpentry manual shot on the ScanMax; app screenshots
       from `site_screenshots` (PAGELIFTER_SITE_SHOT). Template and build in
       prototypes/site/.
+- [x] Public (2026-12-09): repo public, site live on GitHub Pages
+      (main, docs/) at katalystnord.github.io/pagelifter.
 - [~] Release CI (2026-12-08): `.github/workflows/release.yml` builds
       Linux (AppImage, .deb), macOS (.dmg, Apple silicon, unsigned) and
       Windows (.zip) on each tag v*, or by hand for a test run; packaging
-      in `packaging/{linux,macos,windows}`. Not yet run on GitHub: the
-      macOS and Windows builds are untested, and code signing is not set up.
+      in `packaging/{linux,macos,windows}`. 2026-12-09: all three build
+      (run 48346658636; Ubuntu 24.04 for glibc 2.38, no build cache). Each
+      job then runs `packaging/smoke-test.sh`: the packaged program, with
+      the source tree's models moved aside, makes the pages of the synthetic
+      spread with AI flattening and text reading on. Not yet: a run on a
+      real Mac and Windows PC; code signing.
+- [x] Command line (2026-12-09): `pagelifter --pages OUT_DIR PHOTO...`
+      [--ai] [--text LANGUAGE] [--one-page], `--help`, `--version`; pages
+      as the app makes them, without the window (cli.rs; the batch example
+      uses it). Windows joins the console it was started from.
 - [x] Licence (2026-12-08): GPL-3.0-or-later. LICENSE, THIRD-PARTY.md
       (`tools/third-party.py`), About and licence in the manual (Help),
       licence line under the Help title.

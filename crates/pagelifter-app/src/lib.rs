@@ -8,6 +8,7 @@ pub mod book_size;
 mod calibration;
 mod capture;
 mod chrome;
+pub mod cli;
 pub mod decode;
 mod grid;
 pub mod help;
