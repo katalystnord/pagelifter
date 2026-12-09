@@ -393,6 +393,9 @@ correction of every automatic step (visible, not hidden).
       2000 or 2600 px instead of full size saves ≈ 0.8 s a spread, but the
       lines come out ±0.1 px more or less level by page (oldbook-04 p1 tilt
       0.87 → 1.01): not worth it. The rest is model time (SAM, LaMa).
+      Threads (2026-12-09, i7-9750H laptop, a dpkg run alongside): ONNX
+      Runtime's default ≈ 12 threads ≈ 6; 3 threads came out 7 % faster (the
+      laptop throttles when hot). Machine-specific: left at the default.
 
 ## 3b. Book intelligence and voice
 
