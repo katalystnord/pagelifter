@@ -726,11 +726,16 @@ book-wide consistent size and margins.
       Belarusian, Bulgarian, Serbian or Korean (8 / 13 MB, data folder);
       dictionaries in models/pp-ocrv6/*-chars.json. Same input as ours (48 px
       high, BGR). The wider Cyrillic model, not the East Slavic one: that read
-      Ukrainian ї as й. Rendered-text tests: exact for ru/uk/bg/sr; Korean
-      drops spaces after punctuation.
-- [ ] Arabic (and Persian, Urdu): the recogniser reads, but its output runs
-      in visual order (reversed) and dropped the number 467 on a rendered
-      line: needs right-to-left handling and a check on real print.
+      Ukrainian ї as й. Rendered-text tests: exact for ru/uk/bg/sr/ko (Korean's
+      space after . and , came back with a lower blank threshold after
+      punctuation, 0.22 line heights; 11 English pages: one change, `wj. inch`).
+- [ ] Arabic (and Persian, Urdu): PP-OCRv5 arabic reads the words right but
+      in visual order (reversed: needs right-to-left handling, digits kept
+      left to right), and its numbers are unreliable on rendered lines
+      (2026-12-09): "467" read in one line, dropped in another; ٤٦٧ → ٤٧;
+      both years of "في عام 2024 وعام 1974" lost. Not offered until the
+      numbers are right (check PaddleOCR's own pipeline on the same lines,
+      then real print).
 - [x] Greek (2026-12-08): PP-OCRv5 el recogniser, same route (8 MB); a
       rendered Greek text with accents and diaeresis read exactly.
 - [x] **Cot glow painted out too** (2026-12-06, David: orange smears after

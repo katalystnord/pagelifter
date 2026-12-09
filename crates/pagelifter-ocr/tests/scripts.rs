@@ -44,12 +44,10 @@ fn reads_korean() {
     let Some(t) = read("korean.png", Language::Korean) else {
         return;
     };
-    // Spaces after punctuation are not always read.
-    let t: String = t.split_whitespace().collect();
     for want in [
-        "대한민국은동아시아의한반도남부에위치한",
-        "수도는서울특별시이며",
-        "국기는태극기",
+        "대한민국은 동아시아의 한반도 남부에 위치한",
+        "민주공화국이다. 수도는 서울특별시이며,",
+        "국기는 태극기, 국가는 애국가이다.",
     ] {
         assert!(t.contains(want), "{want:?} not in {t:?}");
     }

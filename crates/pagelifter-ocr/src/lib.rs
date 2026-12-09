@@ -1405,6 +1405,8 @@ fn straighten(bgr: &[u8], w: usize, h: usize, band: &Band) -> (usize, usize, Vec
 /// (relative to the line's median), which keeps `WORKSHOP CRAFTS` two words.
 const SPACE_MIN_BLANK: f32 = 0.38;
 const SPACE_VS_MEDIAN: f32 = 2.5;
+/// The least blank after . , ; : ! ? before a letter.
+const SPACE_AFTER_STOP: f32 = 0.22;
 
 fn restore_spaces(
     picked: Vec<Picked>,
@@ -1434,8 +1436,18 @@ fn restore_spaces(
     let mut it = picked.into_iter();
     out.push(it.next().unwrap());
     for (b, c) in blanks.into_iter().zip(it) {
+        // After punctuation a narrower gap is a space too (fonts set it
+        // tight there: Korean `이다.수도` 0.31 line heights).
+        let after_stop = out.last().is_some_and(|p| {
+            p.ch.chars().all(|c| ".,;:!?".contains(c)) && c.ch.chars().all(char::is_alphabetic)
+        });
+        let least = if after_stop {
+            SPACE_AFTER_STOP
+        } else {
+            SPACE_MIN_BLANK
+        };
         if let Some(b) = b
-            && b >= SPACE_MIN_BLANK
+            && b >= least
             && b >= SPACE_VS_MEDIAN * median
         {
             let prev = out.last().unwrap();
