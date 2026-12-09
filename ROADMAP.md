@@ -631,6 +631,14 @@ book-wide consistent size and margins.
       - [ ] Reshoot the sheet ≥ 15 mm in from the fore-edge, not
             overhanging, pressed into the gutter; then judge the outer edge
             and the band 3–5 cm from the spine.
+      - [x] Fanned pages wider than the stack trim reaches (2026-12-09,
+            David on the site's pp. 132–133: "the margin on the left is
+            enormous"): the two outer margins are checked against each other
+            (printed alike); past 1.4 times, the wider side is cut at the
+            straight full-height edge (a step in paper brightness in all three
+            bands) that brings it nearest. Carpentry book, left pages' outer
+            margin vs the right's: 459→182 (132), 336→235 (88), 376→158 (120)
+            px; 100 and 218 unchanged.
       - [ ] Stack trim when print runs right up to the stack (full-bleed
             pictures): a depth cue (low flat height over the stack, a knee
             where the top page starts).

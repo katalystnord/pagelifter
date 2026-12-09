@@ -574,8 +574,23 @@ pub fn detect_full(
         let (a, b) = (ranges_t[0].0, ranges_t[last].1);
         let span = (b - a) as f32 / ranges_t.len() as f32;
         let at = |x: f32| (top_s[x as usize], bot_s[x as usize]);
-        let cut_l = stack_strip(&luma, &at, a as f32, 1.0, span, k);
-        let cut_r = stack_strip(&luma, &at, b as f32, -1.0, span, k);
+        let mut cut_l = stack_strip(&luma, &at, a as f32, 1.0, span, k);
+        let mut cut_r = stack_strip(&luma, &at, b as f32, -1.0, span, k);
+        // ⚑ Checked against the book itself: the two outer margins of a
+        // spread are printed alike. A pile of pages fanned out wider than
+        // the stack trim reaches (a few faint edges, 100–300 px apart, at
+        // the back of a thick book) left one page's outer margin up to 3.5
+        // times the other's (2026-12-09, carpentry book pp. 132–133: 459 vs
+        // 131 px). The wider side is then cut at the straight edge in it
+        // that brings its margin nearest the other's.
+        if last == 1 {
+            let l = outer_side(&luma, &at, (a + cut_l) as f32, 1.0, span, k);
+            let r = outer_side(&luma, &at, (b - cut_r) as f32, -1.0, span, k);
+            if let (Some(l), Some(r)) = (l, r) {
+                cut_l += l.trim_to(r.margin, k);
+                cut_r += r.trim_to(l.margin, k);
+            }
+        }
         for r in [&mut ranges_t, &mut ranges_b] {
             r[0].0 += cut_l;
             r[last].1 -= cut_r;
@@ -2134,6 +2149,142 @@ fn stack_strip(
 /// page stack's edges; a plain margin stays well below it.
 const STACK_SWING: f32 = 1.0;
 
+/// A page's outer side, looked at in from its edge (full-size columns):
+/// where the print starts, and the straight edges in the margin before it.
+struct OuterSide {
+    /// Columns from the edge to the print.
+    margin: usize,
+    /// Columns from the edge to each straight full-height edge, outermost
+    /// first: the outer column of the three bands' (the edge may lean).
+    edges: Vec<usize>,
+}
+
+impl OuterSide {
+    /// Detection columns to cut so that this margin comes nearest `other`,
+    /// when it is much the wider: 0 when it is not, or no edge helps.
+    fn trim_to(&self, other: usize, k: f32) -> usize {
+        let (m, o) = (self.margin as f32, other as f32);
+        if m < o * MARGIN_RATIO + 40.0 {
+            return 0;
+        }
+        let best = self
+            .edges
+            .iter()
+            .map(|&e| (e, self.margin.saturating_sub(e) as f32))
+            .filter(|&(_, left)| left >= o * 0.6)
+            .min_by(|x, y| (x.1 - o).abs().total_cmp(&(y.1 - o).abs()));
+        match best {
+            Some((e, left)) if (left - o).abs() < (m - o).abs() * 0.6 => {
+                ((e + 3) as f32 / k).ceil() as usize
+            }
+            _ => 0,
+        }
+    }
+}
+
+/// One outer margin may be this many times the other before its edge is
+/// looked for again (a book's two outer margins are printed alike; the
+/// pages' own curl and the camera's angle make up to ≈ 1.25 here).
+const MARGIN_RATIO: f32 = 1.4;
+/// The narrowest outer margin compared, as a part of the page's width (a
+/// book's outer margin is rarely under 5 %; this carpentry book's 8 %).
+const MARGIN_LEAST: f32 = 0.03;
+/// The least step in paper brightness (8-bit levels, 12 columns each side)
+/// that counts as a page's edge lying on the page beneath.
+const EDGE_STEP: f32 = 1.2;
+
+/// See [`OuterSide`]; `edge`, `dir`, `page_w` and `k` as for
+/// [`stack_strip`]. None when no print is found within a third of the page.
+fn outer_side(
+    luma: &dyn Fn([f32; 2]) -> f32,
+    at: &dyn Fn(f32) -> (f32, f32),
+    edge: f32,
+    dir: f32,
+    page_w: f32,
+    k: f32,
+) -> Option<OuterSide> {
+    let m = (page_w * k * 0.34) as usize;
+    if m < 80 {
+        return None;
+    }
+    let bands = [(0.15, 0.40), (0.40, 0.60), (0.60, 0.85)];
+    let mut ink = Vec::new();
+    let mut steps: Vec<Vec<(usize, f32)>> = Vec::new();
+    for (f0, f1) in bands {
+        // Per column: the paper (median) and the darkest 2 % (print).
+        let (paper, dark): (Vec<f32>, Vec<f32>) = (0..m)
+            .map(|u| {
+                let x = edge + dir * u as f32 / k;
+                let (t, b) = at(x);
+                let (y0, y1) = (t + (b - t) * f0, t + (b - t) * f1);
+                let n = (((y1 - y0) * k) as usize / 2).max(1);
+                let mut v: Vec<f32> = (0..n).map(|i| luma([x, y0 + 2.0 * i as f32 / k])).collect();
+                v.sort_by(f32::total_cmp);
+                (v[v.len() / 2], v[v.len() / 50])
+            })
+            .unzip();
+        let mut sorted = paper.clone();
+        sorted.sort_by(f32::total_cmp);
+        let p = sorted[sorted.len() * 3 / 4];
+        ink.push((0..m).find(|&u| dark[u] < p - 50.0).unwrap_or(m));
+        let mean =
+            |r: std::ops::Range<usize>| r.clone().map(|u| paper[u]).sum::<f32>() / r.len() as f32;
+        let s: Vec<f32> = (0..m)
+            .map(|u| {
+                if u < 15 || u + 15 > m {
+                    0.0
+                } else {
+                    mean(u + 3..u + 15) - mean(u - 15..u - 3)
+                }
+            })
+            .collect();
+        let peaks = (16..m.saturating_sub(16))
+            .filter(|&u| {
+                s[u].abs() >= EDGE_STEP && (u - 6..=u + 6).all(|v| s[v].abs() <= s[u].abs())
+            })
+            .map(|u| (u, s[u]))
+            .collect();
+        steps.push(peaks);
+    }
+    ink.sort_unstable();
+    let margin = ink[1];
+    // Only a real margin is compared: plain paper, then print starting in
+    // one straight line down the page, in two bands of the three at least
+    // (the third may hold a picture or a page number). A picture printed
+    // to the edge, or print starting at different places down the page (a
+    // magazine's photos and columns), says nothing about the margin
+    // (2026-12-04 magazine: a full-bleed photo on one page cut the other).
+    let least = (page_w * k * MARGIN_LEAST) as usize;
+    let tol = (margin / 4).max(40);
+    if margin >= m || margin < least || (ink[1] - ink[0] > tol && ink[2] - ink[1] > tol) {
+        return None;
+    }
+    // An edge: one step in each band, the same way, in a straight line.
+    let mut edges = Vec::new();
+    for &(u1, s1) in &steps[1] {
+        let near = |b: &Vec<(usize, f32)>| {
+            b.iter()
+                .filter(|&&(u, s)| u.abs_diff(u1) <= 40 && s.signum() == s1.signum())
+                .copied()
+                .collect::<Vec<_>>()
+        };
+        let line = near(&steps[0]).into_iter().find_map(|(u0, _)| {
+            near(&steps[2])
+                .into_iter()
+                .find(|&(u2, _)| ((u0 + u2) as f32 / 2.0 - u1 as f32).abs() <= 10.0)
+                .map(|(u2, _)| u0.max(u1).max(u2))
+        });
+        if let Some(e) = line
+            && e + 30 < margin
+            && !edges.contains(&e)
+        {
+            edges.push(e);
+        }
+    }
+    edges.sort_unstable();
+    Some(OuterSide { margin, edges })
+}
+
 /// Solves a 4×4 system given as an augmented matrix (Gaussian elimination
 /// with partial pivoting).
 fn solve4(mut m: [[f64; 5]; 4]) -> Option<[f64; 4]> {
@@ -2531,6 +2682,33 @@ mod tests {
         };
         let cut = stack_strip(&picture, &at, 50.0, 1.0, 600.0, 4.0);
         assert!(cut < 5, "{cut}");
+    }
+
+    /// Pages fanned out beside the top page, one faint edge 160 full px
+    /// in and print from 400: with the other outer margin 200, the page is
+    /// cut at that edge; with the margins alike, or no edge, it is not.
+    #[test]
+    fn an_outer_margin_far_wider_than_the_other_is_cut_at_its_edge() {
+        let at = |_x: f32| (100.0f32, 700.0f32);
+        let page = |edge: bool| {
+            move |p: [f32; 2]| {
+                let u = ((p[0] - 50.0) * 4.0).round() as i32;
+                if u >= 400 && (p[1] * 4.0) as i32 % 40 < 6 {
+                    40.0
+                } else if edge && u < 160 {
+                    205.0
+                } else {
+                    200.0
+                }
+            }
+        };
+        let side = outer_side(&page(true), &at, 50.0, 1.0, 600.0, 4.0).unwrap();
+        assert!((398..=402).contains(&side.margin), "{}", side.margin);
+        let cut = side.trim_to(200, 4.0);
+        assert!((40..=42).contains(&cut), "{cut} {:?}", side.edges);
+        assert_eq!(side.trim_to(380, 4.0), 0);
+        let plain = outer_side(&page(false), &at, 50.0, 1.0, 600.0, 4.0).unwrap();
+        assert_eq!(plain.trim_to(200, 4.0), 0, "{:?}", plain.edges);
     }
 
     /// A cover in a colour round the paper is not page.
