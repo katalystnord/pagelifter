@@ -643,6 +643,14 @@ book-wide consistent size and margins.
             (padded at the spine; p. 132 came out 8.5 % narrower, its gutter
             hidden in the fold, print as wide as every left page's); wider
             stays limited to 8 %.
+      - [x] Tried and rejected (2026-12-09): moving the spine so both pages
+            come out equally wide (equal print width + mirrored outer
+            margins ⇒ the rest is gutter, split at the spine). On pp. 132–133
+            it asked for 75 px to the right, but the found spine lies on the
+            visible fold at full resolution; p. 132's gutter is partly hidden
+            in the fold. Uneven gutters are real: pad, don't move the spine.
+            The curl-corrected width can't place the outer edge either
+            (predicted cuts 105/14/48 px vs the right 291/215/143).
       - [ ] Stack trim when print runs right up to the stack (full-bleed
             pictures): a depth cue (low flat height over the stack, a knee
             where the top page starts).
