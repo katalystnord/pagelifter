@@ -3,24 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PageLifter — flat pages from a curved book</title>
+<title>PageLifter: flat pages from a curved book</title>
 <meta name="description" content="PageLifter is free, offline software for book scanning with any camera over the book, or photos: it finds the pages, flattens their curve, paints out fingers, reads the text in 23 languages and writes a searchable PDF. GPL-3.0.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/mark-180.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PageLifter: flat pages from a curved book">
+<meta property="og:description" content="Photograph an open book with any camera looking down, or use photos you have. PageLifter finds the pages, flattens the curve, paints out fingers, reads the text and writes a searchable PDF on your own computer.">
+<meta property="og:url" content="https://katalystnord.github.io/pagelifter/">
+<meta property="og:image" content="https://katalystnord.github.io/pagelifter/assets/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="assets/fonts/alegreya-regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/alegreya-sans-500.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 :root {
-  --paper: #f5f4ef;
-  --panel: #fbfaf6;
-  --ink: #15171a;
-  --muted: #5d636a;
-  --faint: #8a9097;
-  --rule: #d8d5cb;
-  --grid-1: rgba(21, 23, 26, 0.035);
-  --grid-10: rgba(21, 23, 26, 0.075);
+  --paper: #ffffff;
+  --panel: #f4f7f7;
+  --ink: #16191b;
+  --muted: #535b60;
+  --faint: #838c91;
+  --rule: #d3dcdc;
+  /* Engineering paper: pale blue-green lines, every centimetre darker. */
+  --grid-1: rgba(0, 112, 128, 0.055);
+  --grid-10: rgba(0, 112, 128, 0.12);
   --accent: #c5391a;
   --accent-soft: rgba(197, 57, 26, 0.10);
   --shadow: 0 1px 0 rgba(0,0,0,.04), 0 10px 30px -18px rgba(0,0,0,.25);
-  --sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  /* Alegreya, made for long reading in books; Alegreya Sans for labels. */
+  --serif: "Alegreya", Georgia, "Times New Roman", serif;
+  --sans: "Alegreya Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
 }
 :root[data-theme="dark"] {
@@ -51,6 +65,12 @@
     --shadow: 0 1px 0 rgba(255,255,255,.03), 0 10px 30px -18px rgba(0,0,0,.8);
   }
 }
+@font-face { font-family: "Alegreya"; font-weight: 400; font-style: normal; font-display: swap; src: url(assets/fonts/alegreya-regular.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya"; font-weight: 400; font-style: italic; font-display: swap; src: url(assets/fonts/alegreya-italic.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya"; font-weight: 700; font-style: normal; font-display: swap; src: url(assets/fonts/alegreya-700.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 400; font-style: normal; font-display: swap; src: url(assets/fonts/alegreya-sans-400.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 500; font-style: normal; font-display: swap; src: url(assets/fonts/alegreya-sans-500.woff2) format("woff2"); }
+@font-face { font-family: "Alegreya Sans"; font-weight: 700; font-style: normal; font-display: swap; src: url(assets/fonts/alegreya-sans-700.woff2) format("woff2"); }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -64,18 +84,17 @@ body {
     linear-gradient(90deg, var(--grid-1) 1px, transparent 1px);
   background-size: 50px 50px, 50px 50px, 10px 10px, 10px 10px;
   color: var(--ink);
-  font: 17px/1.6 var(--sans);
+  font: 19px/1.55 var(--serif);
 }
 a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 a:hover { color: var(--accent); }
 img { max-width: 100%; height: auto; display: block; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 28px; }
-.mono, .label, .num, figcaption, nav, .spec dt, code, .btn small {
-  font-family: var(--mono);
+.mono, code { font-family: var(--mono); }
+.label, .side, figcaption, nav, .spec dt, .btn, .theme, .toggle button, .facts, .platforms, .chips, .brand, .shot text, footer {
+  font-family: var(--sans);
 }
-.label {
-  font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
-}
+.label { font-size: 16px; font-weight: 500; color: var(--muted); }
 
 /* Header */
 header.top {
@@ -87,12 +106,12 @@ header.top {
 header.top .wrap { display: flex; align-items: center; gap: 24px; height: 58px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 650; letter-spacing: -.01em; }
 .brand svg { width: 26px; height: 26px; }
-.brand .ver { font: 12px var(--mono); color: var(--faint); font-weight: 400; }
-nav { margin-left: auto; display: flex; gap: 22px; font-size: 13px; }
+.brand .ver { font-size: 14px; color: var(--faint); font-weight: 400; }
+nav { margin-left: auto; display: flex; gap: 22px; font-size: 16px; }
 nav a { text-decoration: none; color: var(--muted); }
 nav a:hover { color: var(--ink); }
 .theme {
-  font: 12px var(--mono); color: var(--muted); background: none; cursor: pointer;
+  font-size: 15px; color: var(--muted); background: none; cursor: pointer;
   border: 1px solid var(--rule); border-radius: 3px; padding: 5px 9px;
 }
 .theme:hover { color: var(--ink); border-color: var(--faint); }
@@ -100,29 +119,27 @@ nav a:hover { color: var(--ink); }
 /* Hero */
 .hero { padding: 64px 0 28px; }
 .hero h1 {
-  font-size: clamp(40px, 6vw, 72px); line-height: 1.02; letter-spacing: -.035em;
+  font-size: clamp(44px, 6.4vw, 80px); line-height: 1.0; letter-spacing: -.015em;
   font-weight: 700; margin: 14px 0 22px; max-width: 13ch;
 }
-.hero h1 em { font-style: normal; color: var(--accent); }
-.hero p.lede { font-size: 20px; color: var(--muted); margin: 0 0 28px; }
+.hero p.lede { font-size: 22px; color: var(--muted); margin: 0 0 28px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .btn {
   display: inline-flex; flex-direction: column; justify-content: center;
-  padding: 11px 18px; border-radius: 4px; text-decoration: none; font-weight: 600; font-size: 16px;
+  padding: 10px 18px; border-radius: 4px; text-decoration: none; font-weight: 700; font-size: 18px;
   border: 1px solid var(--ink); line-height: 1.25;
 }
-.btn small { font-size: 11px; font-weight: 400; opacity: .75; letter-spacing: .04em; }
+.btn small { font-size: 14px; font-weight: 400; opacity: .8; }
 .btn.primary { background: var(--ink); color: var(--paper); }
 .btn.primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn.ghost { color: var(--ink); background: var(--panel); border-color: var(--rule); }
 .btn.ghost:hover { border-color: var(--ink); color: var(--ink); }
-.facts { margin-top: 18px; font: 12.5px var(--mono); color: var(--faint); letter-spacing: .02em; }
-.facts span + span::before { content: "·"; margin: 0 .7em; color: var(--rule); }
+.facts { margin-top: 16px; font-size: 16px; color: var(--muted); }
 
 /* Figures */
 figure { margin: 0; }
-figcaption { font-size: 12.5px; color: var(--muted); margin-top: 10px; line-height: 1.5; }
-figcaption b { color: var(--ink); font-weight: 600; letter-spacing: .04em; }
+figcaption { font-size: 15.5px; color: var(--muted); margin-top: 10px; line-height: 1.45; }
+figcaption b { color: var(--ink); font-weight: 700; }
 .plate {
   background: var(--panel); border: 1px solid var(--rule); border-radius: 4px;
   padding: 14px; box-shadow: var(--shadow);
@@ -132,14 +149,14 @@ figcaption b { color: var(--ink); font-weight: 600; letter-spacing: .04em; }
 .shot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .shot .outline { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 3; vector-effect: non-scaling-stroke; }
 .shot .spine { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 7 6; vector-effect: non-scaling-stroke; }
-.shot text { font: 600 22px var(--mono); fill: #fff; letter-spacing: .08em; paint-order: stroke; stroke: rgba(0,0,0,.65); stroke-width: 5px; }
+.shot text { font-size: 30px; font-weight: 700; fill: #fff; paint-order: stroke; stroke: rgba(0,0,0,.65); stroke-width: 5px; }
 .shot.bare svg { opacity: 0; transition: opacity .25s; }
-.arrow { font: 22px var(--mono); color: var(--accent); text-align: center; }
+.arrow { font: 28px var(--sans); color: var(--accent); text-align: center; }
 .pages { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pages img { box-shadow: 0 0 0 1px var(--rule); }
 .toggle { margin-top: 10px; display: flex; gap: 6px; }
 .toggle button {
-  font: 12px var(--mono); padding: 4px 10px; border-radius: 3px; cursor: pointer;
+  font-size: 15px; padding: 3px 11px; border-radius: 3px; cursor: pointer;
   border: 1px solid var(--rule); background: none; color: var(--muted);
 }
 .toggle button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -147,8 +164,8 @@ figcaption b { color: var(--ink); font-weight: 600; letter-spacing: .04em; }
 /* Sections */
 section { padding: 84px 0 0; }
 .sec-head { display: grid; grid-template-columns: 160px 1fr; gap: 24px; align-items: baseline; margin-bottom: 30px; }
-.sec-head .num { font-size: 13px; color: var(--accent); letter-spacing: .1em; }
-.sec-head h2 { font-size: clamp(28px, 3.4vw, 40px); letter-spacing: -.025em; line-height: 1.1; margin: 0; font-weight: 700; }
+.sec-head .side { font-size: 17px; font-weight: 500; color: var(--accent); }
+.sec-head h2 { font-size: clamp(32px, 3.8vw, 46px); letter-spacing: -.01em; line-height: 1.1; margin: 0; font-weight: 700; }
 .sec-head p { grid-column: 2; margin: 10px 0 0; color: var(--muted); max-width: 66ch; }
 .body { margin-left: 184px; }
 
@@ -158,8 +175,8 @@ section { padding: 84px 0 0; }
 .step:not(:nth-child(3n)) { border-right: 1px solid var(--rule); }
 .step:not(:nth-child(3n+1)) { padding-left: 20px; }
 .step .label { color: var(--accent); }
-.step h3 { margin: 6px 0 6px; font-size: 19px; letter-spacing: -.01em; }
-.step p { margin: 0; color: var(--muted); font-size: 15.5px; }
+.step h3 { margin: 4px 0 6px; font-size: 22px; }
+.step p { margin: 0; color: var(--muted); font-size: 17.5px; }
 
 /* Detail pairs */
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
@@ -188,18 +205,18 @@ section { padding: 84px 0 0; }
 /* Hard cases */
 .cases { display: grid; gap: 34px; }
 .cases .duo { display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; align-items: center; }
-.cases figcaption b { font-family: var(--sans); font-size: 14px; letter-spacing: 0; }
+.cases figcaption b { font-size: 16.5px; }
 
 /* Output chips */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips span { font: 14px var(--mono); border: 1px solid var(--rule); background: var(--panel); border-radius: 3px; padding: 6px 12px; }
-.chips.small span { font-size: 12.5px; padding: 4px 9px; color: var(--muted); }
-.after-dl { margin-top: 22px; color: var(--muted); font-size: 15.5px; }
+.chips span { font-size: 16px; border: 1px solid var(--rule); background: var(--panel); border-radius: 3px; padding: 6px 12px; }
+.chips.small span { font-size: 15px; padding: 4px 9px; color: var(--muted); }
+.after-dl { margin-top: 22px; color: var(--muted); font-size: 17.5px; }
 
 /* Download buttons */
 nav a.nav-dl { color: var(--paper); background: var(--ink); padding: 5px 12px; border-radius: 3px; }
 nav a.nav-dl:hover { background: var(--accent); color: #fff; }
-.platforms { margin-top: 12px; font: 12.5px var(--mono); }
+.platforms { margin-top: 12px; font-size: 16px; }
 .platforms a { color: var(--muted); text-decoration: none; border-bottom: 1px dotted var(--faint); }
 .platforms a:hover { color: var(--accent); }
 .platforms a + a { margin-left: 1.4em; }
@@ -211,20 +228,20 @@ nav a.nav-dl:hover { background: var(--accent); color: #fff; }
 /* Specification */
 .spec { display: grid; grid-template-columns: 200px 1fr; margin: 0; border-top: 1px solid var(--ink); }
 .spec dt, .spec dd { padding: 14px 0; border-bottom: 1px solid var(--rule); margin: 0; }
-.spec dt { font-size: 12.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding-top: 17px; }
-.spec dd { font-size: 16px; }
-.spec dd .mono { font-size: 14px; color: var(--muted); }
+.spec dt { font-size: 17px; font-weight: 500; color: var(--muted); padding-top: 15px; }
+.spec dd { font-size: 18px; }
+.spec dd .note { color: var(--muted); }
 
 /* Download */
 .dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border-top: 1px solid var(--ink); }
 .dl > div { padding: 20px 20px 24px 0; border-bottom: 1px solid var(--rule); }
 .dl > div + div { padding-left: 20px; border-left: 1px solid var(--rule); }
-.dl h3 { margin: 6px 0 8px; font-size: 19px; }
-.dl p { margin: 0 0 14px; color: var(--muted); font-size: 15.5px; }
+.dl h3 { margin: 4px 0 8px; font-size: 24px; }
+.dl p { margin: 0 0 14px; color: var(--muted); font-size: 17.5px; }
 code { font-size: 13.5px; background: var(--panel); border: 1px solid var(--rule); border-radius: 3px; padding: 1px 5px; }
 pre { font: 13px/1.6 var(--mono); background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 12px 14px; overflow-x: auto; margin: 0; }
 
-footer { margin-top: 100px; border-top: 1px solid var(--rule); padding: 28px 0 48px; font-size: 13.5px; color: var(--muted); }
+footer { margin-top: 100px; border-top: 1px solid var(--rule); padding: 28px 0 48px; font-size: 16px; color: var(--muted); }
 footer .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 footer p { margin: 0 0 8px; }
 
@@ -267,7 +284,7 @@ footer p { margin: 0 0 8px; }
       <a href="https://github.com/katalystnord/pagelifter">GitHub</a>
       <a class="nav-dl" href="#download">Download</a>
     </nav>
-    <button class="theme" type="button" id="theme" aria-label="Switch between light and dark">◐ Theme</button>
+    <button class="theme" type="button" id="theme" aria-label="Switch between light and dark">Light or dark</button>
   </div>
 </header>
 
@@ -275,15 +292,15 @@ footer p { margin: 0 0 8px; }
 <div class="wrap">
 
   <section class="hero" style="padding-top:64px">
-    <div class="label">Book scanning with any camera · free · offline</div>
-    <h1>Flat pages from a <em>curved</em> book.</h1>
+    <div class="label">Book scanning with any camera, free and offline</div>
+    <h1>Flat pages from a curved book.</h1>
     <p class="lede">A flatbed wants the book pressed open on the glass, one page at a time. A camera over the book takes a whole spread in a second, but the pages come out curved, with your fingers on them. PageLifter makes them flat: it finds the pages, unrolls the curve, paints out the fingers, reads the text and writes one searchable PDF, all on your own computer.</p>
     <div class="actions">
-      <a class="btn primary" id="dl-main" href="#download">Download for free<small>macOS · Windows · Linux</small></a>
+      <a class="btn primary" id="dl-main" href="#download">Download for free<small>macOS, Windows and Linux</small></a>
       <a class="btn ghost" href="https://github.com/katalystnord/pagelifter">Source on GitHub<small>GPL-3.0-or-later</small></a>
     </div>
     <div class="platforms"><a href="#dl-macos">macOS</a><a href="#dl-windows">Windows</a><a href="#dl-linux">Linux</a></div>
-    <div class="facts"><span>Free software</span><span>No account</span><span>No cloud</span><span>Any camera looking down, or photos</span></div>
+    <div class="facts">Free software that runs on your own computer, with any camera looking down or with photos you already have.</div>
 
     <figure class="views hero-app">
       <div class="plate">
@@ -300,7 +317,7 @@ footer p { margin: 0 0 8px; }
         <button type="button" aria-pressed="true" data-view-btn="original">Original</button>
         <button type="button" aria-pressed="false" data-view-btn="flat">Flattened</button>
       </div>
-      <figcaption><b>FIG. 1</b> — The app, with the spread of FIG. 2 open. What was found is drawn on the photo, with handles to correct it: outline, spine, the split into two pages. Live view in the corner, the pages so far along the bottom, every setting on the right. Light or dark follows this page's theme.</figcaption>
+      <figcaption><b>Fig. 1.</b> The app, with the spread of fig. 2 open. What was found is drawn on the photo, with handles to correct it: outline, spine, the split into two pages. Live view in the corner, the pages so far along the bottom, every setting on the right. Light or dark follows this page's theme.</figcaption>
     </figure>
 
     <div class="label" style="margin-top:56px">One shot, and what comes out of it</div>
@@ -312,16 +329,16 @@ footer p { margin: 0 0 8px; }
             <polygon class="outline" points="404.1,159.1 414.0,158.4 423.8,157.5 433.6,156.6 443.4,155.6 453.2,154.6 463.0,153.6 472.9,152.4 482.7,151.3 492.5,150.1 502.3,148.8 512.1,147.6 522.0,146.3 531.8,144.9 541.6,143.5 551.4,142.1 561.2,140.7 571.1,139.3 580.9,137.8 590.7,136.3 600.5,134.8 610.3,133.3 620.2,131.9 630.0,130.4 639.8,129.0 649.6,127.7 659.4,126.4 669.3,125.1 679.1,124.0 688.9,123.0 698.7,122.0 708.5,121.2 718.3,120.5 728.2,120.0 738.0,119.6 747.8,119.4 757.6,119.3 767.4,119.4 777.2,119.7 787.0,120.2 796.8,120.9 806.6,121.7 816.4,122.8 826.2,124.0 835.9,125.5 845.7,127.3 855.5,129.6 865.3,132.4 875.0,135.8 884.8,140.1 894.5,145.3 904.3,152.5 905.2,153.3 895.6,976.5 894.6,977.0 884.8,981.4 874.9,983.9 865.1,985.8 855.3,987.4 845.5,988.6 835.6,989.6 825.8,990.4 816.0,991.0 806.2,991.4 796.4,991.6 786.6,991.7 776.8,991.6 767.0,991.4 757.2,991.1 747.4,990.7 737.6,990.1 727.8,989.5 718.0,988.9 708.2,988.1 698.4,987.3 688.6,986.5 678.8,985.6 669.0,984.7 659.2,983.7 649.4,982.7 639.6,981.7 629.9,980.6 620.1,979.6 610.3,978.5 600.5,977.4 590.7,976.3 580.9,975.2 571.1,974.1 561.3,973.1 551.5,972.0 541.7,971.0 531.9,969.9 522.1,969.0 512.3,968.0 502.6,967.1 492.8,966.2 483.0,965.3 473.2,964.5 463.4,963.8 453.6,963.1 443.8,962.4 434.0,961.8 424.2,961.3 414.4,960.8 404.6,960.5 394.8,960.2"/>
             <polygon class="outline" points="905.2,153.3 914.9,163.0 924.7,162.9 934.6,160.4 944.4,158.2 954.2,156.5 964.0,155.0 973.9,153.9 983.7,153.1 993.5,152.4 1003.3,152.0 1013.1,151.7 1022.9,151.6 1032.7,151.6 1042.5,151.8 1052.3,152.1 1062.1,152.5 1071.9,153.0 1081.7,153.6 1091.5,154.3 1101.3,155.1 1111.1,156.0 1120.9,156.8 1130.7,157.8 1140.5,158.8 1150.3,159.8 1160.1,160.8 1169.9,161.8 1179.6,162.9 1189.4,163.9 1199.2,165.0 1209.0,166.0 1218.8,167.1 1228.6,168.0 1238.4,169.0 1248.2,169.9 1258.0,170.8 1267.8,171.6 1277.6,172.4 1287.4,173.1 1297.2,173.8 1307.0,174.4 1316.8,175.0 1326.6,175.5 1336.4,176.0 1346.2,176.5 1356.0,176.9 1365.8,177.4 1375.6,177.8 1385.4,178.2 1395.2,178.5 1405.0,178.9 1414.8,179.2 1424.6,179.6 1434.4,179.9 1444.2,180.3 1454.0,180.7 1463.8,181.0 1454.4,984.8 1444.6,984.7 1434.8,984.6 1425.0,984.5 1415.2,984.3 1405.4,984.2 1395.6,984.0 1385.8,983.8 1375.9,983.7 1366.1,983.5 1356.3,983.4 1346.5,983.3 1336.7,983.1 1326.9,983.0 1317.1,983.0 1307.3,982.9 1297.5,982.9 1287.7,982.9 1277.9,982.9 1268.1,983.0 1258.3,983.1 1248.5,983.2 1238.7,983.4 1228.9,983.6 1219.1,983.9 1209.3,984.2 1199.5,984.5 1189.6,984.8 1179.8,985.1 1170.0,985.4 1160.2,985.7 1150.4,986.0 1140.6,986.3 1130.8,986.6 1121.0,986.9 1111.2,987.1 1101.4,987.3 1091.6,987.5 1081.8,987.6 1072.0,987.7 1062.2,987.7 1052.4,987.6 1042.5,987.5 1032.7,987.3 1022.9,987.0 1013.1,986.6 1003.3,986.0 993.5,985.4 983.8,984.7 974.0,983.8 964.2,982.8 954.4,981.7 944.6,980.3 934.8,978.9 925.0,977.2 915.2,975.4 905.4,974.3 895.6,976.5"/>
             <line class="spine" x1="905.2" y1="153.3" x2="895.6" y2="976.5"/>
-            <text x="905.2" y="128" text-anchor="middle">SPINE</text>
-            <text x="620" y="1030" text-anchor="middle">PAGE 1</text>
-            <text x="1170" y="1035" text-anchor="middle">PAGE 2</text>
+            <text x="905.2" y="128" text-anchor="middle">Spine</text>
+            <text x="620" y="1030" text-anchor="middle">Page 1</text>
+            <text x="1170" y="1035" text-anchor="middle">Page 2</text>
           </svg>
         </div>
         <div class="toggle" role="group" aria-label="Overlay">
           <button type="button" aria-pressed="true" data-overlay="on">What it found</button>
           <button type="button" aria-pressed="false" data-overlay="off">The photo alone</button>
         </div>
-        <figcaption><b>FIG. 2</b> — The shot as taken, 6528 × 4896. Drawn over it: the outline and spine PageLifter found. The page stack on the left is left out.</figcaption>
+        <figcaption><b>Fig. 2.</b> The shot as taken, 6528 × 4896. Drawn over it: the outline and spine PageLifter found. The page stack on the left is left out.</figcaption>
       </figure>
       <div class="arrow" aria-hidden="true">→</div>
       <figure>
@@ -329,39 +346,39 @@ footer p { margin: 0 0 8px; }
           <img src="assets/spread-03-p1.webp" width="861" height="1200" loading="lazy" alt="Page 120, flattened: straight lines of text, upright columns.">
           <img src="assets/spread-03-p2.webp" width="861" height="1200" loading="lazy" alt="Page 121, flattened, with its diagrams of forces.">
         </div>
-        <figcaption><b>FIG. 3</b> — What comes out: two pages, flat and upright, each 2345 × 3268 px: the book's own page size, the same for every page of it. 7.6 s on a 2019 laptop.</figcaption>
+        <figcaption><b>Fig. 3.</b> What comes out: two pages, flat and upright, each 2345 × 3268 px: the book's own page size, the same for every page of it. 7.6 s on a 2019 laptop.</figcaption>
       </figure>
     </div>
   </section>
 
   <section id="how">
     <div class="sec-head">
-      <div class="num">§ 01</div>
+      <div class="side">How it works</div>
       <h2>Three steps from book to PDF.</h2>
       <p>Set it up once; after that it is turning pages. Each spread is done while you turn to the next.</p>
     </div>
     <div class="body">
       <div class="steps">
-        <div class="step"><div class="label">Step 01</div><h3>Set up</h3><p>Point a camera straight down at the book: a document camera, a webcam on a stand. Or no camera at all: Add photos takes pictures from a phone or any camera. A printed A4 dot sheet gives true size and corrects tilt.</p></div>
-        <div class="step"><div class="label">Step 02</div><h3>Turn the pages</h3><p>Take each spread with the on-screen button, Space, the camera's own button, your voice, a timer, or just by turning the page. What was found is drawn on the photo; drag anything that is wrong.</p></div>
-        <div class="step"><div class="label">Step 03</div><h3>Export</h3><p>One searchable PDF of the whole book, or every page as an image for other programs. Skipped or doubled page numbers are listed before you export.</p></div>
+        <div class="step"><div class="label">Once</div><h3>Set up</h3><p>Point a camera straight down at the book: a document camera, a webcam on a stand. Or no camera at all: Add photos takes pictures from a phone or any camera. A printed A4 dot sheet gives true size and corrects tilt.</p></div>
+        <div class="step"><div class="label">For every spread</div><h3>Turn the pages</h3><p>Take each spread with the on-screen button, Space, the camera's own button, your voice, a timer, or just by turning the page. What was found is drawn on the photo; drag anything that is wrong.</p></div>
+        <div class="step"><div class="label">At the end</div><h3>Export</h3><p>One searchable PDF of the whole book, or every page as an image for other programs. Skipped or doubled page numbers are listed before you export.</p></div>
       </div>
 
       <div class="label" style="margin:44px 0 12px">What happens to each shot</div>
       <div class="steps">
-        <div class="step"><div class="label">01 · Capture</div><h3>A full-size still</h3><p>At the camera's largest size, focused on the live view, without stopping it.</p></div>
-        <div class="step"><div class="label">02 · Find</div><h3>Paper, spine, hands</h3><p>The outline of the paper on a dark mat or a table, the spine between the pages, and what holds them down: fingers, finger cots, weights. The page stack of a thick book is left out.</p></div>
-        <div class="step"><div class="label">03 · Split</div><h3>One page or two</h3><p>An open book becomes two pages, split at the spine; a single sheet stays one. A page held up toward the camera still counts as a page.</p></div>
-        <div class="step"><div class="label">04 · Flatten</div><h3>Undo the curve</h3><p>How far each part of the page is lifted is measured from its edges, then unrolled to its true width. Lines of text are levelled and column sides set upright.</p></div>
-        <div class="step"><div class="label">05 · Clean</div><h3>Fingers painted out</h3><p>Striped finger cots and the hands wearing them are outlined (SAM 2.1) and filled from the page around them (LaMa). Bare fingertips get the paper's colour.</p></div>
-        <div class="step"><div class="label">06 · Read &amp; write</div><h3>Text, then PDF</h3><p>The text is read on your computer, in 23 languages, page numbers are followed for skips, and every page goes into one searchable PDF.</p></div>
+        <div class="step"><div class="label">Capture</div><h3>A full-size still</h3><p>At the camera's largest size, focused on the live view, without stopping it.</p></div>
+        <div class="step"><div class="label">Find</div><h3>Paper, spine, hands</h3><p>The outline of the paper on a dark mat or a table, the spine between the pages, and what holds them down: fingers, finger cots, weights. The page stack of a thick book is left out.</p></div>
+        <div class="step"><div class="label">Split</div><h3>One page or two</h3><p>An open book becomes two pages, split at the spine; a single sheet stays one. A page held up toward the camera still counts as a page.</p></div>
+        <div class="step"><div class="label">Flatten</div><h3>Undo the curve</h3><p>How far each part of the page is lifted is measured from its edges, then unrolled to its true width. Lines of text are levelled and column sides set upright.</p></div>
+        <div class="step"><div class="label">Clean</div><h3>Fingers painted out</h3><p>Striped finger cots and the hands wearing them are outlined (SAM 2.1) and filled from the page around them (LaMa). Bare fingertips get the paper's colour.</p></div>
+        <div class="step"><div class="label">Read and write</div><h3>Text, then PDF</h3><p>The text is read on your computer, in 23 languages, page numbers are followed for skips, and every page goes into one searchable PDF.</p></div>
       </div>
     </div>
   </section>
 
   <section id="detail">
     <div class="sec-head">
-      <div class="num">§ 02</div>
+      <div class="side">Close up</div>
       <h2>Checked where it usually fails.</h2>
       <p>A flattened page is only as good as its worst corner: the gutter, where the page curls away, and the margin where a finger held it down.</p>
     </div>
@@ -369,11 +386,11 @@ footer p { margin: 0 0 8px; }
       <div class="pair">
         <figure>
           <div class="plate"><img class="zoom" src="assets/detail-03-gutter.webp" width="900" height="900" loading="lazy" alt="Detail of page 121 at full resolution next to the gutter: straight lines of text and a sharp diagram."></div>
-          <figcaption><b>FIG. 4</b> — Page 121 at 100 %, at the gutter, where FIG. 2 curls most. The lines run straight into the fold.</figcaption>
+          <figcaption><b>Fig. 4.</b> Page 121 at 100 %, at the gutter, where fig. 2 curls most. The lines run straight into the fold.</figcaption>
         </figure>
         <figure>
           <div class="plate"><img class="zoom" src="assets/detail-05-cot.webp" width="900" height="900" loading="lazy" alt="Detail of page 218 at full resolution where a finger cot held the page: plain margin, engraving of a cornice untouched."></div>
-          <figcaption><b>FIG. 5</b> — Page 218 at 100 %, where an index finger in a cot held the page (FIG. 6). Margin and engraving are clean.</figcaption>
+          <figcaption><b>Fig. 5.</b> Page 218 at 100 %, where an index finger in a cot held the page (fig. 6). Margin and engraving are clean.</figcaption>
         </figure>
       </div>
       <figure style="margin-top:22px">
@@ -384,14 +401,14 @@ footer p { margin: 0 0 8px; }
             <img src="assets/spread-05-p2.webp" width="861" height="1200" loading="lazy" alt="Page 219 after cleaning: no fingers.">
           </div>
         </div>
-        <figcaption><b>FIG. 6</b> — Two hands holding the book open, a striped cot on each index finger, and the two pages made from it. About 30 s with the AI clean-up, on the same laptop.</figcaption>
+        <figcaption><b>Fig. 6.</b> Two hands holding the book open, a striped cot on each index finger, and the two pages made from it. About 30 s with the AI clean-up, on the same laptop.</figcaption>
       </figure>
     </div>
   </section>
 
   <section id="more">
     <div class="sec-head">
-      <div class="num">§ 03</div>
+      <div class="side">Examples</div>
       <h2>Straight from the camera.</h2>
       <p>Default settings, no hand corrections. Each one is a spread that trips up a plain crop-and-straighten.</p>
     </div>
@@ -413,7 +430,7 @@ footer p { margin: 0 0 8px; }
 
   <section id="output">
     <div class="sec-head">
-      <div class="num">§ 04</div>
+      <div class="side">Output</div>
       <h2>Take the pages anywhere.</h2>
       <p>One searchable PDF for reading and searching: the page image with its text laid underneath. Or every page as an image with its true resolution, ready for other programs, for example ScanTailor.</p>
     </div>
@@ -426,7 +443,7 @@ footer p { margin: 0 0 8px; }
 
   <section id="spec">
     <div class="sec-head">
-      <div class="num">§ 05</div>
+      <div class="side">Specification</div>
       <h2>What it does, in figures.</h2>
     </div>
     <div class="body">
@@ -440,7 +457,7 @@ footer p { margin: 0 0 8px; }
         <dt>Text</dt><dd>PP-OCRv6 on your computer for Latin script, Chinese and Japanese; PP-OCRv5 readers for Cyrillic, Greek and Korean, downloaded when first chosen (8–13 MB).</dd>
         <dt>Checks</dt><dd>Printed page numbers read and followed across the book: skipped or doubled pages are listed. Glare, blank pages, and a camera arm that moved are flagged.</dd>
         <dt>Speed</dt><dd>7.6 s a spread on a 2019 laptop (Core i7-9750H), about 30 s with the AI finger clean-up. Spreads are done in the background while you turn pages.</dd>
-        <dt>Runs on</dt><dd>macOS on Apple silicon; Windows 10 and 11, x64; Linux, x86-64 (Ubuntu 24.04, Debian 13, Fedora 39 or newer). <span class="mono">Built in Rust, egui, ONNX Runtime</span></dd>
+        <dt>Runs on</dt><dd>macOS on Apple silicon; Windows 10 and 11, x64; Linux, x86-64 (Ubuntu 24.04, Debian 13, Fedora 39 or newer). <span class="note">Built with Rust, egui and ONNX Runtime.</span></dd>
         <dt>Privacy</dt><dd>Works offline, without an account. Nothing is sent anywhere. The only downloads are optional, and fetched when you ask: the LaMa fill model and the Cyrillic, Greek and Korean readers.</dd>
         <dt>Licence</dt><dd>GPL-3.0-or-later. The models keep their own licences (Apache-2.0, MIT). <a href="https://github.com/katalystnord/pagelifter/blob/main/THIRD-PARTY.md">Third-party list</a></dd>
       </dl>
@@ -449,36 +466,36 @@ footer p { margin: 0 0 8px; }
 
   <section id="download">
     <div class="sec-head">
-      <div class="num">§ 06</div>
+      <div class="side">Download</div>
       <h2>Free, offline, and yours to keep.</h2>
-      <p>No account, no cloud, no upload of your books anywhere. One download per computer, with the AI models inside: nothing else to install. Every release is built from the public source by GitHub Actions.</p>
+      <p>PageLifter runs on your computer, and your books stay there. One download per computer, with the AI models inside: nothing else to install. Every release is built from the public source by GitHub Actions.</p>
     </div>
     <div class="body">
       <div class="dl">
         <div id="dl-macos">
-          <div class="label">macOS · Apple silicon</div>
+          <div class="label">Apple silicon</div>
           <h3>macOS</h3>
           <p>Open the .dmg and drag PageLifter to Applications. The first time macOS will refuse it, as it is not signed by Apple: open System Settings → Privacy &amp; Security and click Open Anyway.</p>
-          <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">Download .dmg<small>v0.8 · Apple silicon</small></a>
+          <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">Download .dmg<small>Version 0.8, Apple silicon</small></a>
         </div>
         <div id="dl-windows">
-          <div class="label">Windows 10 · 11 · x64</div>
+          <div class="label">Windows 10 and 11, x64</div>
           <h3>Windows</h3>
           <p>Unpack the .zip anywhere and run PageLifter.exe. No installer. If Windows warns, choose More info → Run anyway.</p>
-          <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">Download .zip<small>v0.8 · x64</small></a>
+          <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">Download .zip<small>Version 0.8, x64</small></a>
         </div>
         <div id="dl-linux">
-          <div class="label">Linux · x86-64</div>
+          <div class="label">x86-64</div>
           <h3>Linux</h3>
           <p>The AppImage runs on any distribution: make it executable and run it. The .deb adds a menu entry and camera access.</p>
           <div class="btn-row">
-            <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">AppImage<small>v0.8 · any distribution</small></a>
-            <a class="btn ghost" href="https://github.com/katalystnord/pagelifter/releases/latest">.deb<small>Debian · Ubuntu</small></a>
+            <a class="btn primary" href="https://github.com/katalystnord/pagelifter/releases/latest">AppImage<small>Version 0.8, any distribution</small></a>
+            <a class="btn ghost" href="https://github.com/katalystnord/pagelifter/releases/latest">.deb<small>Debian and Ubuntu</small></a>
           </div>
         </div>
       </div>
       <div class="from-source">
-        <div class="label">From source · Rust (stable) and libclang</div>
+        <div class="label">From source, with Rust (stable) and libclang</div>
         <pre>git clone https://github.com/katalystnord/pagelifter
 cd pagelifter
 cargo run --release -p pagelifter-app</pre>
@@ -494,7 +511,7 @@ cargo run --release -p pagelifter-app</pre>
   <div class="wrap">
     <div>
       <p><b style="color:var(--ink)">PageLifter</b> is made by <a href="https://github.com/katalystnord">Katalyst Nord</a>, Stockholm. Free software under the GNU General Public License, version 3 or later.</p>
-      <p><a href="https://github.com/katalystnord/pagelifter">Source</a> · <a href="https://github.com/katalystnord/pagelifter/blob/main/docs/MANUAL.md">Manual</a> · <a href="https://github.com/katalystnord/pagelifter/issues">Issues</a></p>
+      <p><a href="https://github.com/katalystnord/pagelifter">Source</a>, <a href="https://github.com/katalystnord/pagelifter/blob/main/docs/MANUAL.md">manual</a> and <a href="https://github.com/katalystnord/pagelifter/issues">issues</a> on GitHub.</p>
     </div>
     <div>
       <p>Built on open models, with thanks: PP-OCR and PP-LCNet (PaddlePaddle), SAM 2.1 (Meta), MI-GAN (Picsart AI Research), LaMa (Samsung AI), AADD, and sherpa-onnx (k2-fsa).</p>
@@ -520,7 +537,7 @@ cargo run --release -p pagelifter-app</pre>
     if (!os) return;
     var b = document.getElementById("dl-main");
     b.firstChild.nodeValue = "Download for " + os[0];
-    b.querySelector("small").textContent = "Free · other systems below";
+    b.querySelector("small").textContent = "Free; the other systems are below";
     b.href = "#dl-" + os[1];
   })();
   // FIG. 1: the outline on or off.

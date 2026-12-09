@@ -7,7 +7,7 @@ the fingers, reads the text and writes one searchable PDF, all on your own
 computer. Any camera looking down (a webcam, a document camera, a phone or a
 camera on a stand) or photos you already have.
 
-Free software · no account · no cloud · Linux, macOS and Windows.
+Free software for Linux, macOS and Windows that runs on your own computer.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/app-flat-dark.webp">
