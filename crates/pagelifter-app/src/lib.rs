@@ -363,6 +363,8 @@ pub struct PageLifterApp {
     pub align_text: bool,
     /// Every page of the book made one size (Crop card).
     pub same_size: bool,
+    /// With Same size: each page placed by its read text, not its outer edge.
+    pub same_size_text: bool,
     /// Keep each page lossless as well (PNG), for Export images.
     pub lossless: bool,
     /// Refine flattened pages with the AI model (AADD).
@@ -591,6 +593,7 @@ impl PageLifterApp {
             ai_fingers: saved.ai_fingers,
             align_text: saved.align_text,
             same_size: saved.same_size,
+            same_size_text: saved.same_size_text,
             lossless: saved.lossless,
             ai_flatten: saved.ai_flatten,
             level_lines: saved.level_lines,

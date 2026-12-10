@@ -65,6 +65,7 @@ impl PageLifterApp {
             ai_fingers: self.ai_fingers,
             align_text: self.align_text,
             same_size: self.same_size,
+            same_size_text: self.same_size_text,
             lossless: self.lossless,
             trigger_mode: self.trigger_mode,
             timer_secs: self.timer_secs,

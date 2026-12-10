@@ -47,6 +47,8 @@ pub struct Settings {
     pub align_text: bool,
     /// Every page of the book made one size (see `book_size`).
     pub same_size: bool,
+    /// With Same size, each page placed by its read text.
+    pub same_size_text: bool,
     /// Keep each page lossless as well (PNG), for Export images.
     pub lossless: bool,
     pub trigger_mode: TriggerMode,
@@ -88,6 +90,7 @@ impl Default for Settings {
             ai_fingers: true,
             align_text: true,
             same_size: true,
+            same_size_text: true,
             lossless: false,
             trigger_mode: TriggerMode::Manual,
             timer_secs: 4.0,

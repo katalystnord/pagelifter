@@ -54,10 +54,17 @@ impl PageLifterApp {
                     _ => book_size::Side::Single,
                 };
                 keys.push((c.id, i));
+                // The text block, mm on the page → px.
+                let text = self
+                    .same_size_text
+                    .then(|| self.text_block_of(c, i))
+                    .flatten()
+                    .map(|b| b.map(|v| v * ppi / 25.4));
                 made.push(book_size::Made {
                     px: [fp.width, fp.height],
                     ppi,
                     side,
+                    text,
                 });
             }
         }

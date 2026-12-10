@@ -369,8 +369,21 @@ correction of every automatic step (visible, not hidden).
       light quarter, print not counted), and without a dip it alone places
       the spine (now 1020 / 1040). A/B on 21 real shots: spines within
       4–16 px, all on the fold.
-- [ ] Same size: place by the text block when text is read (Line up the
-      text), for books whose print sits unevenly on the paper.
+- [x] **Same size: Line up the text** (2026-12-10; Crop card, under Same
+      size, on by default). With the text read, each framed page is moved
+      so its block's top meets the book's median top (a block < 90 % of the
+      usual height by its nearer end: chapter openings keep their foot) and
+      its left edge meets the median left edge of its side's pages (left
+      edges: lines start there however short they end); a block more than
+      15 % wider or narrower than usual is moved up/down only. At most 8 mm,
+      print kept 3 mm inside, ≥ 3 pages with text. Measured with
+      `examples/book` (print position in the book's page, by outer edge →
+      by text): carpentry book, 10 pages: outer margin range 11.3 → 1.6 mm,
+      top 4.0 → 0.0; Kitchen Crafts (side notes, pictures), 24 pages: outer
+      median deviation 1.19 → 0.17 mm, top range 4.6 → 1.6 (four pages of
+      another layout, > 8 mm off, left alone). Lining up block *centres*
+      was tried first: it moved p. 220 (a narrower picture column) 5.9 mm
+      the wrong way.
 - [x] **Add photos** (2026-12-08): photos from any camera or phone (JPEG,
       PNG), or a folder of them, by **Add photos…** in the top bar (the
       system's file dialog, rfd) or dropped on the window; name order with

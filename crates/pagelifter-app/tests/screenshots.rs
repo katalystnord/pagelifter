@@ -1974,6 +1974,7 @@ fn output_choices_and_image_export() {
     open_card(&mut h, "Crop");
     h.get_by_label_contains("Book page ");
     h.get_by_label("Same size for every page");
+    h.get_by_label("Line up the text");
 }
 
 /// Camera calibration end to end on the synthetic camera: the still is the

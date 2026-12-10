@@ -15,6 +15,14 @@
 //! out of sight anyway. A page that differs too much from the others (its
 //! outline was probably not found right) is left as made and counted, not
 //! forced to fit, and does not count towards the width.
+//!
+//! With the text read and Line up the text on, a page is then moved by its
+//! print instead: a book whose print sits a little differently on each
+//! sheet (trimmed or printed unevenly) gets its text in one place on every
+//! page: its left edge where that side's pages usually have it, its top
+//! (or, for a chapter opening, its foot) where all of them do.
+//! The move is small (at most [`MAX_MOVE_MM`]); what it uncovers is paper,
+//! and it never takes the print out of the page.
 
 /// Each page's frame, by (capture id, page in it).
 pub type Frames = std::collections::HashMap<(u64, usize), Frame>;
@@ -36,6 +44,9 @@ pub struct Made {
     pub px: [u32; 2],
     pub ppi: f32,
     pub side: Side,
+    /// Its text block [x0, y0, x1, y1] in px on the page, when read and
+    /// the pages are to be lined up by it.
+    pub text: Option<[f32; 4]>,
 }
 
 /// Where a page goes in the book's page size.
@@ -59,6 +70,8 @@ pub struct Book {
     pub counted: usize,
     /// Pages left as made because they differ too much from the book.
     pub outliers: usize,
+    /// Pages placed by their text rather than their outer edge.
+    pub lined_up: usize,
 }
 
 /// Pages further than this (share) from the book's height, or wider than
@@ -71,6 +84,22 @@ const TOO_FAR: f32 = 0.08;
 /// wide like every left page's (1839–1867), its gutter margin 77 px
 /// against 115–188.
 const TOO_NARROW: f32 = 0.15;
+
+/// A page is moved by its text at most this far (mm) in either direction:
+/// print sits unevenly by a few mm; more is a misread block (a caption, a
+/// picture) or a wrong outline, left by its outer edge.
+pub const MAX_MOVE_MM: f32 = 8.0;
+/// Text blocks to agree on before any page is moved by its own.
+const MIN_TEXT_PAGES: usize = 3;
+/// The print kept at least this far (mm) inside the book's page.
+const KEEP_IN_MM: f32 = 3.0;
+/// A block wider or narrower than the book's usual one by more than this
+/// share (short lines, a caption; side notes or a picture out in the
+/// margin) is another layout, not the same print set unevenly: it is not
+/// moved across. One shorter than SHORT is placed by its nearer end down the
+/// page (chapter openings and endings).
+const OTHER_WIDTH: f32 = 0.15;
+const SHORT: f32 = 0.9;
 
 fn median(mut v: Vec<f32>) -> Option<f32> {
     if v.is_empty() {
@@ -97,6 +126,7 @@ pub fn book(pages: &[Made]) -> Book {
             frames: vec![None; n],
             counted: n,
             outliers: 0,
+            lined_up: 0,
         };
     };
     // Widths once each page is scaled to the book's height.
@@ -114,7 +144,7 @@ pub fn book(pages: &[Made]) -> Book {
         .map(scaled_w)
         .fold(mid_w, f32::max);
     let mut outliers = 0;
-    let frames = pages
+    let mut frames: Vec<Option<Frame>> = pages
         .iter()
         .map(|p| {
             if !fits(p) {
@@ -137,12 +167,97 @@ pub fn book(pages: &[Made]) -> Book {
             })
         })
         .collect();
+    let lined_up = line_up(pages, &mut frames);
     Book {
         size_mm: Some([w, h]),
         frames,
         counted: n,
         outliers,
+        lined_up,
     }
+}
+
+/// Moves the framed pages that have text so it sits where the book's
+/// usually does; returns how many were moved.
+fn line_up(pages: &[Made], frames: &mut [Option<Frame>]) -> usize {
+    // Each page's block in the book's page, mm: [left, top, bottom, width].
+    // Across, its left edge: lines start there however short they end (a
+    // chapter's last lines, a narrower picture column). Compared among the
+    // pages of its own side, as facing pages are set mirrored.
+    let placed = |p: &Made, f: &Frame| {
+        let t = p.text?;
+        let k = 25.4 / p.ppi.max(1.0);
+        let x = |v: f32| (f.at[0] + v * f.scale) * k;
+        let y = |v: f32| (f.at[1] + v * f.scale) * k;
+        Some([x(t[0]), y(t[1]), y(t[3]), x(t[2]) - x(t[0])])
+    };
+    let blocks: Vec<Option<[f32; 4]>> = pages
+        .iter()
+        .zip(frames.iter())
+        .map(|(p, f)| f.as_ref().and_then(|f| placed(p, f)))
+        .collect();
+    let have = blocks.iter().flatten().count();
+    if have < MIN_TEXT_PAGES {
+        return 0;
+    }
+    let med = |k: usize| median(blocks.iter().flatten().map(|b| b[k]).collect()).unwrap_or(0.0);
+    let (top, bottom, width) = (med(1), med(2), med(3));
+    let height = bottom - top;
+    // The usual left edge on each side (two pages of it at least).
+    let left_of = |side: Side| {
+        let v: Vec<f32> = pages
+            .iter()
+            .zip(&blocks)
+            .filter(|(p, _)| p.side == side)
+            .filter_map(|(_, b)| *b)
+            .map(|b| b[0])
+            .collect();
+        (v.len() >= 2).then(|| median(v)).flatten()
+    };
+    let lefts = [Side::Left, Side::Right, Side::Single].map(|s| (s, left_of(s)));
+    let mut moved = 0;
+    for ((p, f), b) in pages.iter().zip(frames.iter_mut()).zip(&blocks) {
+        let (Some(f), Some(b)) = (f.as_mut(), b) else {
+            continue;
+        };
+        let usual = lefts
+            .iter()
+            .find(|(s, _)| *s == p.side)
+            .and_then(|(_, l)| *l);
+        let dx = match usual {
+            Some(l) if (b[3] / width.max(1e-3) - 1.0).abs() <= OTHER_WIDTH => l - b[0],
+            _ => 0.0,
+        };
+        let dy = if b[2] - b[1] >= SHORT * height || (b[1] - top).abs() <= (b[2] - bottom).abs() {
+            top - b[1]
+        } else {
+            bottom - b[2]
+        };
+        if dx.abs() > MAX_MOVE_MM || dy.abs() > MAX_MOVE_MM || (dx.abs() < 0.05 && dy.abs() < 0.05)
+        {
+            continue;
+        }
+        // The print stays inside the book's page with room to spare.
+        let t = p.text.unwrap_or_default();
+        let k = 25.4 / p.ppi.max(1.0);
+        let px = |mm: f32| mm / k;
+        let (x0, x1) = (
+            f.at[0] + t[0] * f.scale + px(dx),
+            f.at[0] + t[2] * f.scale + px(dx),
+        );
+        let (y0, y1) = (
+            f.at[1] + t[1] * f.scale + px(dy),
+            f.at[1] + t[3] * f.scale + px(dy),
+        );
+        let keep = px(KEEP_IN_MM);
+        if x0 < keep || y0 < keep || x1 > f.size[0] as f32 - keep || y1 > f.size[1] as f32 - keep {
+            continue;
+        }
+        f.at[0] += px(dx);
+        f.at[1] += px(dy);
+        moved += 1;
+    }
+    moved
 }
 
 #[cfg(test)]
@@ -154,6 +269,7 @@ mod tests {
             px: [w, h],
             ppi: 254.0, // 10 px per mm
             side,
+            text: None,
         }
     }
 
@@ -229,6 +345,99 @@ mod tests {
         assert!(2121.0 * f.scale < f.size[0] as f32 - 150.0, "{f:?}");
         pages[6] = page(2700, 3291, Side::Left);
         assert_eq!(book(&pages).outliers, 1);
+    }
+
+    /// The carpentry book with its print 160 × 260 mm, 25 mm from the outer
+    /// edge and 30 from the top, as cut evenly.
+    fn with_text(mut pages: Vec<Made>) -> Vec<Made> {
+        let b = book(&pages);
+        for (p, f) in pages.iter_mut().zip(&b.frames) {
+            let f = f.unwrap();
+            // Book mm → this page's px.
+            let to_px = |x_mm: f32, y_mm: f32| {
+                [
+                    (x_mm * 10.0 - f.at[0]) / f.scale,
+                    (y_mm * 10.0 - f.at[1]) / f.scale,
+                ]
+            };
+            let w = f.size[0] as f32 / 10.0;
+            let (x0, x1) = match p.side {
+                Side::Right => (w - 25.0 - 160.0, w - 25.0),
+                _ => (25.0, 185.0),
+            };
+            let (a, b) = (to_px(x0, 30.0), to_px(x1, 290.0));
+            p.text = Some([a[0], a[1], b[0], b[1]]);
+        }
+        pages
+    }
+
+    /// Where page `i`'s text ends up in the book's page, mm: [x0, y0].
+    fn text_at(pages: &[Made], b: &Book, i: usize) -> [f32; 2] {
+        let (t, f) = (pages[i].text.unwrap(), b.frames[i].unwrap());
+        [
+            (f.at[0] + t[0] * f.scale) / 10.0,
+            (f.at[1] + t[1] * f.scale) / 10.0,
+        ]
+    }
+
+    #[test]
+    fn print_set_evenly_moves_nothing() {
+        let pages = with_text(carpentry());
+        let b = book(&pages);
+        assert_eq!(b.lined_up, 0);
+        assert_eq!(b.frames, book(&carpentry()).frames);
+    }
+
+    /// Print 4 mm lower and 3 mm further in on one sheet: that page is moved
+    /// so its print sits where every other page's does.
+    #[test]
+    fn print_set_unevenly_is_lined_up() {
+        let mut pages = with_text(carpentry());
+        let t = pages[3].text.as_mut().unwrap(); // a right page
+        // Book px (10 per mm) → this page's px.
+        let s = 1.0 / book(&carpentry()).frames[3].unwrap().scale;
+        for (k, d) in [(0, -30.0), (2, -30.0), (1, 40.0), (3, 40.0)] {
+            t[k] += d * s;
+        }
+        let b = book(&pages);
+        assert_eq!(b.lined_up, 1);
+        let want = text_at(&pages, &b, 1); // another right page
+        let got = text_at(&pages, &b, 3);
+        assert!(
+            (got[0] - want[0]).abs() < 0.1 && (got[1] - want[1]).abs() < 0.1,
+            "{got:?} vs {want:?}"
+        );
+    }
+
+    /// A block far from the others (a picture's caption read as the page's
+    /// text) is not followed; nor with fewer than three pages of text.
+    #[test]
+    fn a_far_block_or_too_few_pages_move_nothing() {
+        let mut pages = with_text(carpentry());
+        let t = pages[4].text.as_mut().unwrap();
+        t[1] += 600.0;
+        t[3] += 600.0;
+        assert_eq!(book(&pages).lined_up, 0);
+        let mut few = carpentry();
+        let with = with_text(carpentry());
+        few[0].text = with[0].text;
+        few[1].text = with[1].text.map(|mut t| {
+            t[1] += 30.0;
+            t[3] += 30.0;
+            t
+        });
+        assert_eq!(book(&few).lined_up, 0);
+    }
+
+    /// A chapter opening (print starting lower, ending where the others
+    /// end) is placed by its foot, so it is not moved up.
+    #[test]
+    fn a_chapter_opening_keeps_its_foot() {
+        let mut pages = with_text(carpentry());
+        let t = pages[2].text.as_mut().unwrap();
+        t[1] += 800.0;
+        let b = book(&pages);
+        assert_eq!(b.lined_up, 0);
     }
 
     #[test]

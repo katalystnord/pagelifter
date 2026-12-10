@@ -1169,6 +1169,19 @@ impl PageLifterApp {
         if !self.same_size {
             return;
         }
+        ui.horizontal(|ui| {
+            ui.add_space(16.0);
+            ui.checkbox(&mut self.same_size_text, "Line up the text")
+                .on_hover_text(format!(
+                    "Once a page's text is read, it is moved (at most {:.0} mm) so its print \
+                     sits where the print of the other pages does: its top level with theirs, \
+                     its left edge where the other pages on its side have it. For books \
+                     printed or trimmed a little unevenly. A chapter opening keeps its foot. \
+                     Needs Read the text, and at least three pages with text. Off: every page \
+                     by its outer edge.",
+                    book_size::MAX_MOVE_MM
+                ));
+        });
         if self.profile == Profile::LooseDocuments {
             ui.label(
                 RichText::new("Not for loose documents: each keeps its own size.")
@@ -1187,6 +1200,17 @@ impl PageLifterApp {
                     ))
                     .small(),
                 );
+                if self.same_size_text && b.lined_up > 0 {
+                    ui.label(
+                        RichText::new(format!(
+                            "{} page{} moved to line up {} text",
+                            b.lined_up,
+                            if b.lined_up == 1 { "" } else { "s" },
+                            if b.lined_up == 1 { "its" } else { "their" },
+                        ))
+                        .small(),
+                    );
+                }
                 if b.outliers > 0 {
                     ui.label(
                         RichText::new(format!(
