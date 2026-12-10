@@ -396,9 +396,19 @@ correction of every automatic step (visible, not hidden).
       covered); the surface's own colours are never a hand (light wood is
       skin-coloured). The dark-mat path is unchanged (22 shots identical).
       Synthetic: wood, mid-grey ramp, blue cloth found as on the mat.
-- [ ] Paper the same colour and brightness as the table (white paper on a
-      white table, grey on grey): needs the page's edge itself (gradients,
-      shadow line), not its colour.
+- [x] **Paper the table's own colour** (2026-12-10; white on white, grey
+      on grey). When the paper between the print is a colour common round
+      the frame's border and inside its brightness band, the colour test
+      has found only the print; the page is then found by its edge
+      (`by_edges`): gradient above twice the border's own 95th percentile
+      is a wall, walls widened 2 px to bridge gaps, the surface flooded in
+      from the border, the rest (largest piece, holes filled) eroded 2 px
+      back to the edge. Synthetic spread (paper 236/234/229 on a 237/236/232
+      table, ±3 grain, 14 px shadow on two sides, 4 px cut line on the
+      others, the fold): pages within 8 px of the same spread on the mat
+      (were 4 px tall); light-grey table alike. Dark mat, wood and grey
+      ramp unchanged. ⚑ Synthetic only: check on real photos, lit from
+      straight above too (no shadow, only the cut line).
 - [x] **HEIC photos** (2026-12-10; an iPhone's default, some other phones
       too): read in pure Rust, no libheif. **zune-heic** (MIT/Apache/Zlib)
       decodes them, Apple's hardware decoder off so every system gives the

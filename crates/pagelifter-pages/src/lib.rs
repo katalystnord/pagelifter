@@ -1049,7 +1049,188 @@ fn not_surface(rgb: &RgbImage, outside: &[u8]) -> Option<(Vec<u8>, Vec<u8>)> {
     let g = GrayImage::from_raw(w as u32, h as u32, fg)?;
     let mut m = largest_component(&g, 127);
     fill_holes(&mut m, w, h);
+    // Paper the table's own colour (white on white): what was found is the
+    // print alone. Then the page is found by its edge instead.
+    if paper_like_surface(rgb, &m, &seen, rare, (dark, bright), bin)
+        && let Some(e) = by_edges(rgb, outside, &in_ring)
+    {
+        let surface = e.iter().map(|&v| 1 - v).collect();
+        return Some((e, surface));
+    }
     Some((m, surface))
+}
+
+/// Whether the paper inside `m`'s bounds is of a colour common around the
+/// border and inside its brightness band: the colour test then found only
+/// the print, not the paper.
+fn paper_like_surface(
+    rgb: &RgbImage,
+    m: &[u8],
+    seen: &[f32],
+    rare: f32,
+    band: (u8, u8),
+    bin: impl Fn(&image::Rgb<u8>) -> usize,
+) -> bool {
+    let w = rgb.width() as usize;
+    let (mut x0, mut y0, mut x1, mut y1) = (usize::MAX, usize::MAX, 0, 0);
+    for (i, _) in m.iter().enumerate().filter(|(_, v)| **v != 0) {
+        let (x, y) = (i % w, i / w);
+        (x0, y0, x1, y1) = (x0.min(x), y0.min(y), x1.max(x), y1.max(y));
+    }
+    if x0 > x1 {
+        return true; // nothing found at all
+    }
+    // The paper between the print: the light quarter of the found box.
+    let mut px: Vec<(u8, image::Rgb<u8>)> = (y0..=y1)
+        .step_by(2)
+        .flat_map(|y| (x0..=x1).step_by(2).map(move |x| (x, y)))
+        .map(|(x, y)| {
+            let p = *rgb.get_pixel(x as u32, y as u32);
+            (
+                ((p[0] as u16 * 3 + p[1] as u16 * 6 + p[2] as u16) / 10) as u8,
+                p,
+            )
+        })
+        .collect();
+    if px.is_empty() {
+        return true;
+    }
+    px.sort_unstable_by_key(|(l, _)| *l);
+    let (l, p) = px[px.len() * 3 / 4];
+    seen[bin(&p)] >= rare && (band.0..=band.1).contains(&l)
+}
+
+/// The book on a surface of its own colour, by the page's edge: pixels where
+/// the brightness steps (the shadow a sheet casts, the line of its cut
+/// edge, the fold) wall off the book; the surface is what is reached from
+/// the frame's border without crossing one, and the book what is left (its
+/// largest piece, holes filled). Small gaps in an edge are bridged.
+fn by_edges(
+    rgb: &RgbImage,
+    outside: &[u8],
+    in_ring: &dyn Fn(usize, usize) -> bool,
+) -> Option<Vec<u8>> {
+    let (w, h) = (rgb.width() as usize, rgb.height() as usize);
+    let lum: Vec<f32> = rgb
+        .pixels()
+        .map(|p| (p[0] as f32 * 3.0 + p[1] as f32 * 6.0 + p[2] as f32) / 10.0)
+        .collect();
+    // 3 × 3 mean, then the gradient's size (central differences).
+    let at = |v: &[f32], x: usize, y: usize| v[y.min(h - 1) * w + x.min(w - 1)];
+    let smooth: Vec<f32> = (0..w * h)
+        .map(|i| {
+            let (x, y) = (i % w, i / w);
+            let mut s = 0.0;
+            for dy in 0..3 {
+                for dx in 0..3 {
+                    s += at(&lum, (x + dx).saturating_sub(1), (y + dy).saturating_sub(1));
+                }
+            }
+            s / 9.0
+        })
+        .collect();
+    let grad: Vec<f32> = (0..w * h)
+        .map(|i| {
+            let (x, y) = (i % w, i / w);
+            let gx = at(&smooth, x + 1, y) - at(&smooth, x.saturating_sub(1), y);
+            let gy = at(&smooth, x, y + 1) - at(&smooth, x, y.saturating_sub(1));
+            (gx * gx + gy * gy).sqrt() / 2.0
+        })
+        .collect();
+    // The surface's own texture: the gradient round the border.
+    let mut ring: Vec<f32> = (0..w * h)
+        .filter(|&i| in_ring(i % w, i / w) && outside[i] == 0)
+        .map(|i| grad[i])
+        .collect();
+    if ring.is_empty() {
+        return None;
+    }
+    ring.sort_by(f32::total_cmp);
+    let p95 = ring[ring.len() * 95 / 100];
+    let thr = (p95 * 2.0).clamp(1.5, 12.0);
+    let wall: Vec<bool> = grad.iter().map(|&g| g > thr).collect();
+    // Bridge gaps of a few pixels: walls widened by R.
+    const R: usize = 2;
+    let mut thick = vec![false; w * h];
+    for (i, _) in wall.iter().enumerate().filter(|(_, b)| **b) {
+        let (x, y) = (i % w, i / w);
+        for yy in y.saturating_sub(R)..=(y + R).min(h - 1) {
+            for xx in x.saturating_sub(R)..=(x + R).min(w - 1) {
+                thick[yy * w + xx] = true;
+            }
+        }
+    }
+    // The surface: reached from the border without crossing a wall.
+    let mut reached = vec![false; w * h];
+    let mut stack: Vec<usize> = (0..w * h)
+        .filter(|&i| {
+            let (x, y) = (i % w, i / w);
+            (x == 0 || y == 0 || x == w - 1 || y == h - 1) && !thick[i]
+        })
+        .collect();
+    for &i in &stack {
+        reached[i] = true;
+    }
+    while let Some(p) = stack.pop() {
+        let (x, y) = (p % w, p / w);
+        for (ok, q) in [
+            (x > 0, p.wrapping_sub(1)),
+            (x + 1 < w, p + 1),
+            (y > 0, p.wrapping_sub(w)),
+            (y + 1 < h, p + w),
+        ] {
+            if ok && !thick[q] && !reached[q] {
+                reached[q] = true;
+                stack.push(q);
+            }
+        }
+    }
+    // The widened wall on the surface's side is surface too: give the
+    // surface back the R pixels the widening took from it.
+    let mut surf = reached.clone();
+    for (i, _) in reached.iter().enumerate().filter(|(_, r)| **r) {
+        let (x, y) = (i % w, i / w);
+        for yy in y.saturating_sub(R)..=(y + R).min(h - 1) {
+            for xx in x.saturating_sub(R)..=(x + R).min(w - 1) {
+                let q = yy * w + xx;
+                if thick[q] && !wall[q] {
+                    surf[q] = true;
+                }
+            }
+        }
+    }
+    let g = GrayImage::from_fn(w as u32, h as u32, |x, y| {
+        let i = y as usize * w + x as usize;
+        image::Luma([(!surf[i] && outside[i] == 0) as u8 * 255])
+    });
+    let mut m = largest_component(&g, 127);
+    fill_holes(&mut m, w, h);
+    // The smoothing and the gradient spread a step over SPREAD pixels on
+    // either side of it: the edge itself lies that far inside the walls.
+    const SPREAD: usize = 2;
+    m = erode(&m, w, h, SPREAD);
+    // Too little to be a page: no closed edge was found.
+    (m.iter().filter(|&&v| v != 0).count() > w * h / 50).then_some(m)
+}
+
+/// `m` shrunk by `r` pixels: a pixel stays where every pixel within `r`
+/// (a square) is set.
+fn erode(m: &[u8], w: usize, h: usize, r: usize) -> Vec<u8> {
+    let mut rows = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            let (a, b) = (x.saturating_sub(r), (x + r).min(w - 1));
+            rows[y * w + x] = (a..=b).all(|xx| m[y * w + xx] != 0) as u8;
+        }
+    }
+    let mut out = vec![0u8; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            let (a, b) = (y.saturating_sub(r), (y + r).min(h - 1));
+            out[y * w + x] = (a..=b).all(|yy| rows[yy * w + x] != 0) as u8;
+        }
+    }
+    out
 }
 
 /// Sets to 1 every 0 not connected to the image border through 0s.
@@ -2493,6 +2674,96 @@ mod tests {
                     "{name}: {size:?}, on the mat {mat:?}"
                 );
             }
+        }
+    }
+
+    /// White paper on a white table: no colour tells them apart, only the
+    /// page's edge does (the thin shadow a sheet casts on the side away from
+    /// the light, a faint line where it is cut, the fold's shade). Both
+    /// pages come out the size they have on the dark mat.
+    #[test]
+    fn white_paper_on_a_white_table_is_found() {
+        let spread = |table: [f32; 3], edges: bool| {
+            // Repeatable grain, ±3 levels.
+            let grain = |x: u32, y: u32| {
+                let v =
+                    ((x as u64 * 0x9E37_79B9) ^ (y as u64 * 0xC2B2_AE3D)).wrapping_mul(0xBF58_476D);
+                ((v >> 20) % 7) as f32 - 3.0
+            };
+            let (x0, x1, y0, y1) = (800i32, 3200i32, 650i32, 2350i32);
+            RgbImage::from_fn(4000, 3000, |x, y| {
+                let (xi, yi) = (x as i32, y as i32);
+                let inside = (x0..x1).contains(&xi) && (y0..y1).contains(&yi);
+                let mut v = if inside { [236.0, 234.0, 229.0] } else { table };
+                if edges {
+                    // Shadow below and right of the sheet, fading over 14 px.
+                    let below = yi - y1;
+                    let right = xi - x1;
+                    let near_x = (x0 - 4..x1 + 14).contains(&xi);
+                    let near_y = (y0 - 4..y1 + 14).contains(&yi);
+                    let mut d = 0.0f32;
+                    if (0..14).contains(&below) && near_x {
+                        d = d.max(28.0 * (1.0 - below as f32 / 14.0));
+                    }
+                    if (0..14).contains(&right) && near_y {
+                        d = d.max(28.0 * (1.0 - right as f32 / 14.0));
+                    }
+                    // The cut edge on the lit sides: a faint 4 px line.
+                    if ((y0 - 4..y0).contains(&yi) && near_x)
+                        || ((x0 - 4..x0).contains(&xi) && near_y)
+                    {
+                        d = d.max(14.0);
+                    }
+                    for c in &mut v {
+                        *c -= d;
+                    }
+                }
+                // The fold's shade at the spine (on the mat too).
+                if inside {
+                    let f = (xi - 2000).abs() as f32;
+                    let d = 40.0 * (1.0 - f / 70.0).max(0.0);
+                    for c in &mut v {
+                        *c -= d;
+                    }
+                }
+                let g = grain(x, y);
+                image::Rgb(v.map(|c| (c + g).clamp(0.0, 255.0) as u8))
+            })
+        };
+        let print = |img: &mut RgbImage| {
+            for k in 0..24 {
+                let y = 760 + k * 60;
+                for x in (900..1900).chain(2100..3100) {
+                    for dy in 0..18 {
+                        img.put_pixel(x, y + dy, image::Rgb([40, 40, 40]));
+                    }
+                }
+            }
+        };
+        let mut mat = spread([15.0, 15.0, 15.0], false);
+        print(&mut mat);
+        let want: Vec<(u32, u32)> = detect(&mat, Layout::Auto, None)
+            .unwrap()
+            .pages
+            .iter()
+            .map(|p| (p.width, p.height))
+            .collect();
+        for (name, table) in [
+            ("white", [237.0, 236.0, 232.0]),
+            ("light grey", [226.0, 226.0, 224.0]),
+        ] {
+            let mut img = spread(table, true);
+            print(&mut img);
+            let s = detect(&img, Layout::Auto, None).unwrap();
+            let got: Vec<(u32, u32)> = s.pages.iter().map(|p| (p.width, p.height)).collect();
+            assert_eq!(got.len(), 2, "{name}: {got:?}");
+            for (a, b) in got.iter().zip(&want) {
+                assert!(
+                    a.0.abs_diff(b.0) < 12 && a.1.abs_diff(b.1) < 12,
+                    "{name}: {got:?}, on the mat {want:?}"
+                );
+            }
+            assert!(s.supports.is_empty(), "{name}: table taken for a hand");
         }
     }
 
