@@ -337,6 +337,46 @@ impl PageLifterApp {
         self.requeue_all();
     }
 
+    /// The empty mat watched for a moved camera: what it shows.
+    fn mat_watch_ui(&self, ui: &mut egui::Ui, pal: &Palette) {
+        use crate::matwatch::Watch;
+        use pagelifter_pages::MatCheck;
+        let small = |t: String| RichText::new(t).small();
+        let line = match self.mat_watch.watch() {
+            Watch::NoMat => small(
+                "Measured, the empty mat also shows when the camera has moved since: \
+                 it is compared with the live view whenever the mat is clear."
+                    .into(),
+            )
+            .weak(),
+            Watch::Loading => small("Reading the empty mat…".into()).weak(),
+            Watch::CannotTell => small(
+                "A moved camera cannot be seen on this mat: nothing in view stays fixed \
+                 (a plain mat filling the view). After moving the camera, use Check with the \
+                 sheet (Calibration card)."
+                    .into(),
+            )
+            .weak(),
+            Watch::Waiting => {
+                small("Camera position: watched, every 10 s, whenever the mat is clear.".into())
+                    .weak()
+            }
+            Watch::Seen(MatCheck::Moved { scale, shift }, t) => small(format!(
+                "The camera seems to have moved since the mat was measured ({}; seen {}). \
+                 Calibrate again, then measure the empty mat again.",
+                crate::matwatch::describe(scale, shift),
+                t.format("%H:%M")
+            ))
+            .color(pal.busy),
+            Watch::Seen(_, t) => small(format!(
+                "Camera position: as when the mat was measured (seen {}, the mat clear).",
+                t.format("%H:%M")
+            ))
+            .weak(),
+        };
+        ui.label(line);
+    }
+
     /// Settings: the empty mat and the taught holders.
     pub(crate) fn mat_section(&mut self, ui: &mut egui::Ui) {
         let pal = Palette::for_dark_mode(ui.ctx().theme() == egui::Theme::Dark);
@@ -387,6 +427,7 @@ impl PageLifterApp {
                 .weak(),
             );
         });
+        self.mat_watch_ui(ui, &pal);
         ui.horizontal(|ui| {
             ui.label("2.");
             let r = ui

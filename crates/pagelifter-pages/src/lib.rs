@@ -33,10 +33,12 @@ pub mod check;
 mod grid;
 mod lines;
 pub mod look;
+pub mod moved;
 mod supports;
 pub use calib::{Calibration, Rectify};
 pub use grid::{GridFamily, GridLine, GridReport, read_grid};
 pub use lines::{LineFix, straighten_text};
+pub use moved::MatCheck;
 pub use supports::{Holder, Support, teach};
 
 /// Camera height above the mat, as a share of the frame's width on the

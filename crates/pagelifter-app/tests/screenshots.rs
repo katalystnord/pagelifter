@@ -766,6 +766,19 @@ fn a_taught_holder_is_painted_out() {
         assert!(t.elapsed() < Duration::from_secs(30), "empty mat");
         h.step();
     }
+    // The measured mat also watches for a moved camera, and says whether
+    // this mat can show one.
+    let t = Instant::now();
+    while h.query_by_label_contains("Camera position:").is_none()
+        && h.query_by_label_contains("A moved camera cannot be seen")
+            .is_none()
+    {
+        assert!(
+            t.elapsed() < Duration::from_secs(30),
+            "camera position line"
+        );
+        h.step();
+    }
     h.state_mut().set_fake_still(held);
     wait(&mut h, "live preview", |a| a.has_live_image());
     for _ in 0..3 {

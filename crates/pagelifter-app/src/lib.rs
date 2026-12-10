@@ -16,6 +16,7 @@ pub mod import;
 pub mod lama;
 pub mod margins;
 pub mod mat;
+pub mod matwatch;
 mod overlays;
 mod page_view;
 pub mod pagenum;
@@ -488,6 +489,8 @@ pub struct PageLifterApp {
     holders: mat::HolderStore,
     mat_busy: Option<Receiver<Result<mat::MatResult, String>>>,
     mat_msg: Option<String>,
+    /// Watching the empty mat for a moved camera.
+    mat_watch: matwatch::MatWatch,
     calib_busy: Option<Receiver<Result<pagelifter_pages::calib::SheetShot, String>>>,
     /// Reading the page-shape sheet on a capture's pages, and what was read.
     sheet_busy: Option<Receiver<sheet_read::SheetReading>>,
@@ -667,6 +670,7 @@ impl PageLifterApp {
             holders: mat::HolderStore::load(&config.config_dir),
             mat_busy: None,
             mat_msg: None,
+            mat_watch: Default::default(),
             calib_busy: None,
             sheet_busy: None,
             sheet_reading: None,
@@ -794,6 +798,22 @@ impl PageLifterApp {
             {
                 self.auto_turn_fire = true;
             }
+            // A moved camera, seen on the empty mat (not while a still is
+            // being taken).
+            if self.pending.is_none() {
+                let f = self.mat_file();
+                self.mat_watch.set_mat(f.exists().then_some(f));
+                self.mat_watch.feed(|| {
+                    let [w, h] = p.image.resolution();
+                    let raw = p
+                        .image
+                        .pixels()
+                        .iter()
+                        .flat_map(|c| [c.r(), c.g(), c.b()])
+                        .collect();
+                    image::RgbImage::from_raw(w as u32, h as u32, raw).unwrap_or_default()
+                });
+            }
             match &mut self.live {
                 Some(t) => t.set(p.image, egui::TextureOptions::LINEAR),
                 None => {
@@ -801,6 +821,14 @@ impl PageLifterApp {
                         Some(ctx.load_texture("live", p.image, egui::TextureOptions::LINEAR))
                 }
             }
+        }
+        if let Some(pagelifter_pages::MatCheck::Moved { scale, shift }) = self.mat_watch.poll() {
+            self.notice = Some(format!(
+                "The camera seems to have moved since the empty mat was measured: {}. \
+                 Calibrate again (Calibration card), then measure the empty mat again (Mat \
+                 card).",
+                matwatch::describe(scale, shift)
+            ));
         }
         self.poll_camera(ctx);
         self.poll_processing(ctx);

@@ -229,13 +229,24 @@ Findings go to [RESEARCH.md](RESEARCH.md); the active plan lives in
             false level lines) and says lines found, lean, bend, gaps and
             off-square. grid-02: 19 + 25 lines, off square 0.7°, as
             measured by hand.
-      - [ ] Empty-mat reference: notice a moved camera without the sheet.
-            Examined 2026-12-08: not possible on the ScanMax. Its empty mat
-            fills the whole frame (brightness 0–60, edges at noise level,
-            no mat edge or table in view); the only shape is the lamp's
-            light pool, which moves with the camera head. Needs a fixed
-            feature in view (a mat edge, a mark); until then the page-height
-            warning (> 6 %) and *Check with the sheet* cover a moved arm.
+      - [x] Empty-mat reference: notice a moved camera without the sheet
+            (2026-12-10, `pagelifter_pages::moved`, app `matwatch`). Every
+            10 s a live frame is compared with the empty mat: detail = the
+            gradient of ln(brightness + 16) less its broad blur (light's slow
+            fall and near-black noise left out); scale 0.85–1.15 and shift
+            ±10 % searched coarse (128 px) then fine (256 px) by gradient
+            correlation; > 3 % of the view off by > 25 % after aligning = not
+            empty (skipped). Moved: > 1.5 % scale or > 2 % shift; a notice
+            once, the Mat card's line meanwhile. Needs fixed detail both
+            ways (structure tensor λmin/λmax ≥ 0.1 over ≥ 0.5 % of the view).
+            Synthetic desk: same view in 80 % light = same; 5 % closer read
+            as 1.05 (±0.006); pushed 72/−40 px read within 0.4 %; a book on
+            it = not empty. The ScanMax's real empty mat (examined
+            2026-12-08: fills the frame, edges at noise level, only the
+            lamp's pool, which moves with the head) has no fixed detail: the
+            card says a move cannot be seen there and points to *Check with
+            the sheet*; the page-height warning (> 6 %) stays. ⚑ Not yet
+            tried on a real webcam over a desk.
       - [ ] Empty mat (background, moved-rig check, mat removal), white
             sheet flat-field, lens distortion (sheet under glass), camera
             height (sheet on a known thickness).
