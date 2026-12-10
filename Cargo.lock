@@ -168,6 +168,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "alloc-no-stdlib"
+version = "2.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cc7bb162ec39d46ab1ca8c77bf72e890535becd1751bb45f64c597edb4c8c6b3"
+
+[[package]]
+name = "alloc-stdlib"
+version = "0.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0e76a019e91224d279006ff972f1e984179a6e9feb050adba6ce8274aef23195"
+dependencies = [
+ "alloc-no-stdlib",
+]
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.22"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -638,6 +653,16 @@ dependencies = [
  "futures-io",
  "futures-lite",
  "piper",
+]
+
+[[package]]
+name = "brotli-decompressor"
+version = "5.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a32acac15fe1967bc3986b2a6347dffc965602354ea6f450ad07e8bfd253583"
+dependencies = [
+ "alloc-no-stdlib",
+ "alloc-stdlib",
 ]
 
 [[package]]
@@ -2077,6 +2102,48 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 dependencies = [
  "foldhash 0.2.0",
+]
+
+[[package]]
+name = "heifer"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a69e3195f2b7f3b052a93ac2d103085a5a43fd4f48aadf84ab51a9d05d6f1c17"
+dependencies = [
+ "brotli-decompressor",
+ "heifer-hevc-dec",
+ "heifer-hevc-enc",
+ "heifer-isobmff",
+ "miniz_oxide 0.8.9",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "heifer-hevc-dec"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "76fd3309a9ef63364957876c03fda3aecca2f80b55f431c6a92963d2c9e1e26e"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "heifer-hevc-enc"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "88dafe06a523eb89f5c0ce00348671f0fda0fbc84258e93aa7d7d8a4538300d0"
+dependencies = [
+ "heifer-hevc-dec",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "heifer-isobmff"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "314cf5b9844f44e19b29f863fccae7ed7a26e3031092f4629d4f2e8629c83c82"
+dependencies = [
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3542,6 +3609,7 @@ dependencies = [
  "egui_kittest",
  "env_logger",
  "epaint_default_fonts",
+ "heifer",
  "image",
  "log",
  "pagelifter-ai",
@@ -3558,6 +3626,8 @@ dependencies = [
  "tempfile",
  "ureq 3.5.2",
  "windows-sys 0.61.2",
+ "zune-core",
+ "zune-heic",
 ]
 
 [[package]]
@@ -6375,6 +6445,35 @@ name = "zune-core"
 version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c1a65ee146f41cb456b005bc898af3ab1495ded4ee61ac3637103f40ccacac18"
+
+[[package]]
+name = "zune-heic"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "39779e890ffa3ff185045eee0ebcfbd0438f06ba4356340b88c90a957b7a7e69"
+dependencies = [
+ "zune-core",
+ "zune-inflate",
+ "zune-isobmff",
+]
+
+[[package]]
+name = "zune-inflate"
+version = "0.2.54"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "73ab332fe2f6680068f3582b16a24f90ad7096d5d39b974d1c0aff0125116f02"
+dependencies = [
+ "simd-adler32",
+]
+
+[[package]]
+name = "zune-isobmff"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0e66e17f976deba786f15863bc7431554bf6239f2166d43123df0e063a2500f2"
+dependencies = [
+ "zune-core",
+]
 
 [[package]]
 name = "zune-jpeg"

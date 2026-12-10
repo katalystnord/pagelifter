@@ -386,9 +386,17 @@ correction of every automatic step (visible, not hidden).
 - [ ] Paper the same colour and brightness as the table (white paper on a
       white table, grey on grey): needs the page's edge itself (gradients,
       shadow line), not its colour.
-- [ ] HEIC (iPhone's default) photos: not read yet (libheif is LGPL and a
-      native library on three systems). Until then Add photos says how many
-      were left out and how to get JPEGs (2026-12-08).
+- [x] **HEIC photos** (2026-12-10; an iPhone's default, some other phones
+      too): read in pure Rust, no libheif. **zune-heic** (MIT/Apache/Zlib)
+      decodes them, Apple's hardware decoder off so every system gives the
+      same pixels; **heifer** (MIT/Apache) only for what zune refuses
+      (10-bit HEVC, rotation by an `iden` item). Saved as JPEG q95 like a
+      PNG; the file's own turn/mirror/crop applied (not EXIF). Chosen by
+      measurement against libheif 1.23.7 on 4 iPhone-style 512-tile grids
+      and the Nokia conformance set: see RESEARCH.md. The command line
+      reads them too, and now turns marked JPEGs upright as the app does
+      (it used to open them as stored); its p1.txt… only with --text.
+      HEIF image *sequences* (bursts) are not read.
 - [x] **No camera** (2026-12-08): with none found, nothing is opened (it
       used to try the ScanMax and show its USB error); the live area says
       No camera found with an Add photos… button, the top bar's dot is grey,

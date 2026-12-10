@@ -33,12 +33,19 @@ ureq = "3"
 # The system's own file dialog (xdg portal on Linux), for Add photos.
 rfd = "0.18"
 sha2 = "0.11"
+# HEIC/HEIF photos (an iPhone's own format), in pure Rust: zune-heic matches
+# libheif to the byte on 8-bit files; heifer reads the 10-bit ones it refuses.
+zune-heic = "0.5.1"
+zune-core = "0.5"
+heifer = { version = "1.3", default-features = false, features = ["heic"] }
 
 [target.'cfg(windows)'.dependencies]
 # The command line's text, in the console it was started from.
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
 
 [dev-dependencies]
+# Writes the HEIC photos the import test reads.
+heifer = { version = "1.3", default-features = false, features = ["encoder"] }
 egui_kittest = { workspace = true, features = ["eframe", "wgpu"] }
 tempfile = "3"
 # Draws numbered text pages for the page-number test.

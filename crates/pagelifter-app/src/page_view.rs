@@ -932,7 +932,7 @@ impl PageLifterApp {
                 );
                 if ui
                     .put(r, egui::Button::new(RichText::new("Add photos…").size(15.0)))
-                    .on_hover_text("JPEG or PNG photos, or a folder of them. You can also drop them on the window.")
+                    .on_hover_text("JPEG, PNG or HEIC photos, or a folder of them. You can also drop them on the window.")
                     .clicked()
                 {
                     self.pick_photos();

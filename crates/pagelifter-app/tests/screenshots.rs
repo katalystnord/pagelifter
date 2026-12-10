@@ -2570,7 +2570,15 @@ fn photos_added_from_files() {
     spread.save(photos.join("IMG_10.jpg")).unwrap();
     spread.save(photos.join("IMG_9.png")).unwrap();
     std::fs::write(photos.join("notes.txt"), b"not a photo").unwrap();
-    std::fs::write(photos.join("IMG_11.HEIC"), b"not read yet").unwrap();
+    // An iPhone's own format: read like the others.
+    let heic = heifer::encode_rgb8(
+        spread.width(),
+        spread.height(),
+        spread.as_raw(),
+        &heifer::EncodeOptions::new().with_quality(90),
+    )
+    .unwrap();
+    std::fs::write(photos.join("IMG_11.HEIC"), heic).unwrap();
     let config = AppConfig {
         fake_camera: true,
         fake_still: None,
@@ -2586,14 +2594,14 @@ fn photos_added_from_files() {
     wait(&mut h, "live preview", |a| a.has_live_image());
     h.get_by_label("Add photos…");
     h.state_mut().start_import(&[photos]);
-    wait(&mut h, "photos added", |a| a.page_count() == 2);
-    wait(&mut h, "pages made", |a| a.pages_finished() == 2);
+    wait(&mut h, "photos added", |a| a.page_count() == 3);
+    wait(&mut h, "pages made", |a| a.pages_finished() == 3);
     let id = h.state().last_page_id().unwrap();
     assert_eq!(h.state().flat_pages(id), Some(2), "split at the spine");
     for _ in 0..3 {
         h.step();
     }
-    h.get_by_label_contains("Added 2 photos. 1 HEIC photo (an iPhone's own format)");
+    h.get_by_label_contains("Added 3 photos.");
     h.render()
         .unwrap()
         .save(out.join("60-photos-added-light.png"))

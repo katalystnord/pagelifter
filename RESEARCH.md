@@ -367,3 +367,27 @@ measured 100 mm), flat on the mat near the frame centre; prototype
   cover (−2.4 %) and explains the right page's false "lift".
 - **Scale now ≈ 13.57 px/mm ≈ 345 ppi** at the centre — the camera was
   lowered since the 265 ppi measurement; the app's fixed 265 ppi is stale.
+
+## HEIC decoders in pure Rust (2026-12-10)
+Which decoder for HEIC photos, without libheif (LGPL, a native library
+on three systems). Five MIT/Apache crates; `heic` (imazen) left out:
+AGPL-3.0-only or commercial. Reference: libheif 1.23.7 (through
+pillow-heif, test only). Samples: four public iPhone-style files
+(`tigranbs/test-heic-images`: 512×512 HEVC tile grids, full-range
+4:2:0, up to 4242×2828), libheif's `example.heic`, and the Nokia HEIF
+conformance files. Mean / max absolute RGB difference from libheif:
+
+| file | zune-heic 0.5.1 | heif-oxide 0.2 | heic-rs 0.1.5 | heifer 1.3 | heic-decoder 0.1.1 |
+|---|---|---|---|---|---|
+| iPhone-style grids (4) | ≤ 0.033 / 1 | 0.5–3.8 / ≤ 136 | 0.14–1.7 / ≤ 89 | 0.15–1.7 / ≤ 91 | 0.5–3.8 / ≤ 95 |
+| Nokia 8-bit, crop/turn/mirror (12) | exact on all | 1.3–3.2 | 0.7–1.7, two garbled (mean ≈ 100) | 0.5–1.5 | 1.3–3.2 |
+| 10-bit (MIAF002) | refused | 6.9 | 0.29 / 2 | 0.27 / 2 | 6.8 |
+| turned via `iden` item (C008, C014) | refused | refused | refused | 0.7 / 38, right size | 1.4–1.6 |
+
+Speed on a 12 MP iPhone grid (this laptop, release build): 0.10–0.28 s
+for all five. Image sequences (bursts, `moov` without `meta`) are read
+only by heic-decoder; not photos of pages, so left out.
+
+**Chosen:** zune-heic, with heifer only for what it refuses. Both pure
+Rust, no C, licences MIT/Apache/Zlib/BSD in the whole tree.
+

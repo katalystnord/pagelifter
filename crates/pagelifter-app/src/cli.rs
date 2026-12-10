@@ -1,6 +1,6 @@
 //! The command line: pages from photos without the window.
 //!
-//!   pagelifter --pages OUT_DIR PHOTO.jpg...   [--ai] [--text LANGUAGE] [--one-page]
+//!   pagelifter --pages OUT_DIR PHOTO...   [--ai] [--text LANGUAGE] [--one-page]
 //!
 //! Each photo's pages go to OUT_DIR/<photo name>/ (p1.jpg, p2.jpg, and
 //! p1.txt… with --text), made as the app makes them: its default settings,
@@ -27,7 +27,8 @@ Options for --pages:
   --text LANGUAGE   read the text too, into p1.txt, p2.txt… (e.g. --text English)
   --one-page        each photo is a single page, not an open book
 
-Each photo's pages go to OUT_DIR/<photo name>/: p1.jpg, p2.jpg, result.json.
+Photos are JPEG, PNG or HEIC. Each photo's pages go to OUT_DIR/<photo name>/:
+p1.jpg, p2.jpg, result.json.
 The exit status is 0 when every photo gave pages, 1 when one did not.
 
 Other:
@@ -242,14 +243,26 @@ pub fn make_pages(
             each(&r);
             results.push(r);
         };
-        let (w, h) = match image::image_dimensions(photo) {
+        // Read as Add photos reads it: HEIC too, and a photo the camera
+        // marked as turned comes in upright. An upright JPEG is used as it
+        // is; any other is made into one beside the pages while they are made.
+        let (jpeg, w, h) = match crate::import::read_photo(photo) {
             Ok(d) => d,
             Err(e) => {
-                done(Err(e.to_string()));
+                done(Err(format!("{e:#}")));
                 continue;
             }
         };
         std::fs::create_dir_all(&dir)?;
+        let kept = std::fs::read(photo).is_ok_and(|b| b == jpeg);
+        let source = if kept {
+            photo.clone()
+        } else {
+            let upright = dir.join(".photo-upright.jpg");
+            std::fs::write(&upright, &jpeg)?;
+            upright
+        };
+        drop(jpeg);
         let cal = cal
             .as_ref()
             .filter(|k| (k.calibration.width, k.calibration.height) == (w, h));
@@ -260,7 +273,7 @@ pub fn make_pages(
         jobs.send(ProcJob {
             id: id as u64,
             stamp: format!("cli#{}#{}", photo.display(), t0.elapsed().as_nanos()),
-            jpeg: photo.clone(),
+            jpeg: source.clone(),
             dir: dir.clone(),
             layout: o.layout,
             language: o.text.unwrap_or(Language::English),
@@ -280,17 +293,25 @@ pub fn make_pages(
             holders: holders.clone(),
         })?;
         let mut pages = 0;
+        let tidy = || {
+            if !kept {
+                let _ = std::fs::remove_file(&source);
+            }
+        };
         loop {
             match events.recv()? {
                 ProcEvent::Pages { pages: p, .. } => pages = p.pages.len(),
                 ProcEvent::Done { texts, .. } => {
-                    for (i, t) in texts.iter().enumerate() {
+                    tidy();
+                    // p1.txt… only when the text was asked for.
+                    for (i, t) in texts.iter().enumerate().filter(|_| o.text.is_some()) {
                         std::fs::write(dir.join(format!("p{}.txt", i + 1)), t.text())?;
                     }
                     done(Ok(pages));
                     break;
                 }
                 ProcEvent::Failed { msg, .. } => {
+                    tidy();
                     done(Err(msg));
                     break;
                 }

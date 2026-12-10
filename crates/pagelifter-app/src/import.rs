@@ -3,7 +3,7 @@
 //!
 //! A JPEG that is already upright is kept byte for byte. One the camera
 //! marked as turned (EXIF orientation, as phones do) is turned upright
-//! and saved again; other formats are saved as JPEG.
+//! and saved again; other formats (PNG, HEIC) are saved as JPEG.
 
 use std::path::{Path, PathBuf};
 
@@ -15,7 +15,7 @@ use pagelifter_core::{NewShot, Trigger};
 use crate::PageLifterApp;
 
 /// The kinds of file that can be added (lower case extensions).
-pub const EXTENSIONS: &[&str] = &["jpg", "jpeg", "png"];
+pub const EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "heic", "heif"];
 
 pub enum ImportMsg {
     Photo {
@@ -51,27 +51,6 @@ pub fn photos(paths: &[PathBuf]) -> Vec<PathBuf> {
     out.sort_by(|a, b| natural(&a.to_string_lossy(), &b.to_string_lossy()));
     out.dedup();
     out
-}
-
-/// How many HEIC/HEIF photos are among `paths` (in folders too).
-fn heic_count(paths: &[PathBuf]) -> usize {
-    let is = |p: &Path| {
-        p.extension()
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| matches!(e.to_ascii_lowercase().as_str(), "heic" | "heif"))
-    };
-    paths
-        .iter()
-        .map(|p| {
-            if p.is_dir() {
-                std::fs::read_dir(p).map_or(0, |rd| {
-                    rd.filter_map(|e| e.ok()).filter(|e| is(&e.path())).count()
-                })
-            } else {
-                is(p) as usize
-            }
-        })
-        .sum()
 }
 
 fn is_photo(p: &Path) -> bool {
@@ -119,6 +98,10 @@ fn natural(a: &str, b: &str) -> std::cmp::Ordering {
 /// Reads one photo: (JPEG, width, height), upright.
 pub fn read_photo(path: &Path) -> anyhow::Result<(Vec<u8>, u32, u32)> {
     let bytes = std::fs::read(path)?;
+    if is_heif(&bytes) {
+        let rgb = read_heif(&bytes)?;
+        return Ok((jpeg_of(&rgb)?, rgb.width(), rgb.height()));
+    }
     let is_jpeg = bytes.starts_with(&[0xFF, 0xD8]);
     let mut dec = image::ImageReader::new(std::io::Cursor::new(&bytes))
         .with_guessed_format()?
@@ -133,9 +116,71 @@ pub fn read_photo(path: &Path) -> anyhow::Result<(Vec<u8>, u32, u32)> {
     let mut img = image::DynamicImage::from_decoder(dec)?;
     img.apply_orientation(orientation);
     let rgb = img.to_rgb8();
+    Ok((jpeg_of(&rgb)?, rgb.width(), rgb.height()))
+}
+
+fn jpeg_of(rgb: &image::RgbImage) -> anyhow::Result<Vec<u8>> {
     let mut out = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 95).encode_image(&rgb)?;
-    Ok((out, rgb.width(), rgb.height()))
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 95).encode_image(rgb)?;
+    Ok(out)
+}
+
+/// An ISO base media file whose brand is a HEIF still image (the `ftyp`
+/// box: `heic`, `heix`, `mif1`…), whatever the file is called.
+fn is_heif(bytes: &[u8]) -> bool {
+    bytes.len() >= 12
+        && &bytes[4..8] == b"ftyp"
+        && matches!(
+            &bytes[8..12],
+            b"heic" | b"heix" | b"heim" | b"heis" | b"hevc" | b"hevx" | b"mif1" | b"msf1"
+        )
+}
+
+/// A HEIC photo's main image, upright: the file's own turn, mirror and
+/// crop applied (HEIF keeps them in the file, not in EXIF, so the EXIF
+/// orientation an iPhone also writes is not applied again).
+fn read_heif(bytes: &[u8]) -> anyhow::Result<image::RgbImage> {
+    match read_heif_zune(bytes) {
+        Ok(img) => Ok(img),
+        // zune-heic reads 8-bit HEVC only; heifer reads the rest (10-bit
+        // photos from some phones), turned as the file says.
+        Err(first) => {
+            let img = heifer::decode(bytes).map_err(|e| {
+                anyhow::anyhow!("not a HEIC photo PageLifter can read ({first}; {e})")
+            })?;
+            let rgba = img.to_rgba8();
+            let rgb = rgba
+                .chunks_exact(4)
+                .flat_map(|p| [p[0], p[1], p[2]])
+                .collect();
+            image::RgbImage::from_raw(img.width, img.height, rgb)
+                .ok_or_else(|| anyhow::anyhow!("HEIC photo of the wrong size"))
+        }
+    }
+}
+
+/// zune-heic: the same pixels as libheif.
+fn read_heif_zune(bytes: &[u8]) -> Result<image::RgbImage, String> {
+    use zune_core::{bytestream::ZCursor, colorspace::ColorSpace, options::DecoderOptions};
+    // The same pixels on every system: Apple's hardware decoder off.
+    let options = DecoderOptions::default().hvec_set_use_videotoolbox(false);
+    let mut dec = zune_heic::HeifDecoder::new_with_options(ZCursor::new(bytes), options);
+    let px = dec.decode().map_err(|e| format!("{e:?}"))?;
+    let (w, h) = (dec.width().unwrap_or(0), dec.height().unwrap_or(0));
+    let rgb: Vec<u8> = match dec.colorspace() {
+        Some(ColorSpace::RGB) => px,
+        Some(ColorSpace::RGBA) => px
+            .chunks_exact(4)
+            .flat_map(|p| [p[0], p[1], p[2]])
+            .collect(),
+        Some(ColorSpace::Luma) => px.iter().flat_map(|&g| [g, g, g]).collect(),
+        Some(ColorSpace::LumaA) => px
+            .chunks_exact(2)
+            .flat_map(|p| [p[0], p[0], p[0]])
+            .collect(),
+        c => return Err(format!("colours as {c:?}")),
+    };
+    image::RgbImage::from_raw(w as u32, h as u32, rgb).ok_or_else(|| "size".to_string())
 }
 
 /// Reads `files` on a thread, one message each, then [`ImportMsg::Done`].
@@ -184,8 +229,8 @@ impl PageLifterApp {
         if ui
             .button("Add photos…")
             .on_hover_text(
-                "Add photos taken with any camera or phone (JPEG or PNG), or a folder of \
-                 them, as shots of this project, in name order. You can also drop photos \
+                "Add photos taken with any camera or phone (JPEG, PNG or HEIC), or a folder \
+                 of them, as shots of this project, in name order. You can also drop photos \
                  or a folder on the window.",
             )
             .clicked()
@@ -242,26 +287,13 @@ impl PageLifterApp {
     /// Starts reading the photos among `paths`.
     pub fn start_import(&mut self, paths: &[std::path::PathBuf]) {
         let files = photos(paths);
-        let heic = heic_count(paths);
-        // HEIC (an iPhone's own format) is not read: say how to get JPEGs.
-        let heic_note = (heic > 0).then(|| {
-            format!(
-                "{heic} HEIC photo{} (an iPhone's own format) can't be read yet: export \
-                 them as JPEG, or set the iPhone to Settings → Camera → Formats → Most \
-                 Compatible.",
-                if heic == 1 { "" } else { "s" }
-            )
-        });
         if files.is_empty() {
-            self.notice = Some(heic_note.unwrap_or_else(|| {
-                format!(
-                    "No photos there to add: PageLifter takes {} files.",
-                    EXTENSIONS.join(", ")
-                )
-            }));
+            self.notice = Some(format!(
+                "No photos there to add: PageLifter takes {} files.",
+                EXTENSIONS.join(", ")
+            ));
             return;
         }
-        self.import_heic = heic_note;
         if self.import_rx.is_some() {
             self.notice = Some("Photos are still being added; add these when it is done.".into());
             return;
@@ -314,18 +346,11 @@ impl PageLifterApp {
                 ImportMsg::Done => {
                     self.import_rx = None;
                     let added = self.import_count.0 - self.import_failed.len();
-                    let heic = self
-                        .import_heic
-                        .take()
-                        .map_or(String::new(), |h| format!(" {h}"));
                     self.notice = Some(if self.import_failed.is_empty() {
-                        format!(
-                            "Added {added} photo{}.{heic}",
-                            if added == 1 { "" } else { "s" }
-                        )
+                        format!("Added {added} photo{}.", if added == 1 { "" } else { "s" })
                     } else {
                         format!(
-                            "Added {added} photo{}; {} could not be read: {}.{heic}",
+                            "Added {added} photo{}; {} could not be read: {}.",
                             if added == 1 { "" } else { "s" },
                             self.import_failed.len(),
                             self.import_failed.join("; ")
@@ -378,6 +403,51 @@ mod tests {
         let (j, w, h) = read_photo(&png).unwrap();
         assert!(j.starts_with(&[0xFF, 0xD8]));
         assert_eq!((w, h), (40, 30));
+    }
+
+    /// A HEIC photo: one in 8 bits (an iPhone's) read by zune-heic, one in
+    /// 10 bits (some other phones') by heifer; both come in as JPEG with
+    /// their colours, whatever the file is called.
+    #[test]
+    fn heic_photos_are_read_in_8_and_10_bits() {
+        let d = tempfile::tempdir().unwrap();
+        // Four colour blocks, so a turned or mirrored image would show.
+        let img = image::RgbImage::from_fn(96, 64, |x, y| match (x < 48, y < 32) {
+            (true, true) => image::Rgb([200, 40, 40]),
+            (false, true) => image::Rgb([40, 160, 60]),
+            (true, false) => image::Rgb([40, 60, 200]),
+            (false, false) => image::Rgb([230, 220, 200]),
+        });
+        for bits in [8u8, 10] {
+            let opts = heifer::EncodeOptions::new()
+                .with_quality(95)
+                .with_bit_depth(bits);
+            let scale = 1u16 << (bits - 8);
+            let samples = img
+                .pixels()
+                .flat_map(|p| [p[0], p[1], p[2], 255].map(|v| u16::from(v) * scale))
+                .collect();
+            let heic =
+                heifer::encode(&heifer::Image::new(96, 64, bits, false, samples), &opts).unwrap();
+            assert!(is_heif(&heic));
+            assert_eq!(
+                read_heif_zune(&heic).is_ok(),
+                bits == 8,
+                "zune-heic reads 8 bits only"
+            );
+            let f = d.path().join(format!("IMG_{bits}.heic.renamed"));
+            std::fs::write(&f, &heic).unwrap();
+            let (jpeg, w, h) = read_photo(&f).unwrap();
+            assert_eq!((w, h), (96, 64));
+            let got = image::load_from_memory(&jpeg).unwrap().to_rgb8();
+            for (x, y) in [(20, 14), (70, 14), (20, 50), (70, 50)] {
+                let (a, b) = (got.get_pixel(x, y).0, img.get_pixel(x, y).0);
+                assert!(
+                    a.iter().zip(b).all(|(p, q)| p.abs_diff(q) <= 12),
+                    "{bits} bits at {x},{y}: {a:?} vs {b:?}"
+                );
+            }
+        }
     }
 
     /// A phone photo marked "turn 90° to view" comes in upright.

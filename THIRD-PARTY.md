@@ -27,7 +27,7 @@ checksum and any changes.
 | ONNX Runtime (Microsoft), through the `ort` crate | MIT |
 | sherpa-onnx (k2-fsa) | Apache-2.0 |
 
-## Rust crates (377)
+## Rust crates (388)
 
 | Crate | Version | Licence |
 |---|---|---|
@@ -41,6 +41,8 @@ checksum and any changes.
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
 | ahash | 0.8.15 | MIT OR Apache-2.0 |
 | aho-corasick | 1.1.5 | Unlicense OR MIT |
+| alloc-no-stdlib | 2.0.4 | BSD-3-Clause |
+| alloc-stdlib | 0.2.4 | BSD-3-Clause |
 | allocator-api2 | 0.2.22 | MIT OR Apache-2.0 |
 | alsa | 0.11.0 | Apache-2.0/MIT |
 | alsa-sys | 0.4.0 | MIT |
@@ -77,6 +79,7 @@ checksum and any changes.
 | bitvec | 1.1.1 | MIT |
 | block-buffer | 0.12.1 | MIT OR Apache-2.0 |
 | blocking | 1.7.0 | Apache-2.0 OR MIT |
+| brotli-decompressor | 5.0.3 | BSD-3-Clause/MIT |
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT |
 | bytemuck_derive | 1.12.1 | Zlib OR Apache-2.0 OR MIT |
 | byteorder-lite | 0.1.0 | Unlicense OR MIT |
@@ -170,6 +173,10 @@ checksum and any changes.
 | hashbrown | 0.15.5 | MIT OR Apache-2.0 |
 | hashbrown | 0.16.1 | MIT OR Apache-2.0 |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 |
+| heifer | 1.3.0 | MIT OR Apache-2.0 |
+| heifer-hevc-dec | 1.3.0 | MIT OR Apache-2.0 |
+| heifer-hevc-enc | 1.3.0 | MIT OR Apache-2.0 |
+| heifer-isobmff | 1.3.0 | MIT OR Apache-2.0 |
 | hex | 0.4.3 | MIT OR Apache-2.0 |
 | http | 1.6.0 | MIT OR Apache-2.0 |
 | httparse | 1.10.1 | MIT OR Apache-2.0 |
@@ -269,6 +276,7 @@ checksum and any changes.
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 |
 | renderdoc-sys | 1.1.0 | MIT OR Apache-2.0 |
+| rfd | 0.18.0 | MIT |
 | ring | 0.17.14 | Apache-2.0 AND ISC |
 | rusb | 0.9.4 | MIT |
 | rustc-hash | 1.1.0 | Apache-2.0/MIT |
@@ -404,6 +412,9 @@ checksum and any changes.
 | zlib-rs | 0.6.9 | Zlib |
 | zmij | 1.0.23 | MIT |
 | zune-core | 0.5.4 | MIT OR Apache-2.0 OR Zlib |
+| zune-heic | 0.5.1 | MIT OR Apache-2.0 OR Zlib |
+| zune-inflate | 0.2.54 | MIT OR Apache-2.0 OR Zlib |
+| zune-isobmff | 0.5.0 | MIT OR Apache-2.0 OR Zlib |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib |
 | zvariant | 5.15.1 | MIT |
 | zvariant_derive | 5.15.1 | MIT |
