@@ -1361,6 +1361,12 @@ fn not_surface(rgb: &RgbImage, outside: &[u8]) -> Option<OnSurface> {
 /// Two masks of the book agree from this overlap (shared ÷ joined area).
 const MODEL_AGREES: f32 = 0.85;
 
+/// Nor does it agree when a solid piece this large (of the book's area) was
+/// taken for paper where the model sees no book. 2026-12-29, blank pages
+/// beside a lamp's reflection: 0.11 or more with 86 % overlap; right ones,
+/// hands and all, 0.04 or less.
+const MODEL_BEYOND: f32 = 0.06;
+
 /// The book as color and brightness tell it.
 fn first_look(rgb: &RgbImage, small: &GrayImage, outside: &[u8]) -> OnSurface {
     if let Some(f) = not_surface(rgb, outside) {
@@ -1410,7 +1416,12 @@ fn located(
     outside: &[u8],
     at: &[u8],
 ) -> Option<OnSurface> {
-    if !f.cover && paper::overlap(mask, at) > MODEL_AGREES {
+    let (w, h) = (rgb.width() as usize, rgb.height() as usize);
+    let (same, beyond) = (paper::overlap(mask, at), paper::beyond(mask, at, w, h));
+    if std::env::var_os("PAGELIFTER_DEBUG_SUPPORTS").is_some() {
+        eprintln!("model overlap {same:.3}, solid beyond {beyond:.4}");
+    }
+    if !f.cover && same > MODEL_AGREES && beyond < MODEL_BEYOND {
         return None;
     }
     let book = paper::located(rgb, outside, &f.book, at, f.cover)?;
@@ -3165,6 +3176,41 @@ mod tests {
         // A clear case costs nothing.
         assert!(right(&find(&shot(false), &mut asked)));
         assert_eq!(asked, 1);
+    }
+
+    /// Books of pictures have no text to help: blank pages with a bright
+    /// patch of table a tenth of their size along the top (it overlaps the
+    /// model's mask by more than [`MODEL_AGREES`]).
+    #[test]
+    fn a_small_reflection_beside_blank_pages_is_not_paper() {
+        let img = RgbImage::from_fn(4000, 3000, |x, y| {
+            let (xf, yf) = (x as f32, y as f32);
+            if (800..3560).contains(&x) && (570..1970).contains(&y) {
+                let v = 205.0 - 60.0 * (1.0 - (xf - 2180.0).abs() / 100.0).max(0.0);
+                return image::Rgb([v as u8; 3]);
+            }
+            if (540..1300).contains(&x) && y < 570 {
+                return image::Rgb([200, 198, 190]);
+            }
+            let g = 12.0 * (xf / 90.0 + 2.0 * (yf / 500.0).sin()).sin();
+            image::Rgb([85.0 + g, 62.0 + g, 38.0 + g].map(|v| v as u8))
+        });
+        let mut locate = || {
+            Some(GrayImage::from_fn(1000, 750, |x, y| {
+                image::Luma([((200..890).contains(&x) && (143..492).contains(&y)) as u8 * 255])
+            }))
+        };
+        let l = Some(&mut locate as Locate);
+        let s = detect_full(&img, Layout::Auto, None, &[], None, None, None, &[], l).unwrap();
+        assert_eq!((s.pages.len(), s.supports.len()), (2, 0));
+        assert_eq!(s.text_outside, 0.0, "no text is no doubt");
+        for p in &s.pages {
+            let top = p.top.iter().map(|t| t[1]).fold(f32::MAX, f32::min);
+            assert!(
+                (top - 570.0).abs() < 40.0,
+                "top edge at {top}, should be 570"
+            );
+        }
     }
 
     /// 2026-12-29: text read on the whole capture is a second witness. A

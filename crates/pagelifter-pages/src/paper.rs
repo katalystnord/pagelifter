@@ -104,6 +104,15 @@ pub(crate) fn located(
     Some(m)
 }
 
+/// The solid part of `mask` that lies outside `at`, as a share of `at`:
+/// a piece of table taken for paper, not a fringe along the edge.
+pub(crate) fn beyond(mask: &[u8], at: &[u8], w: usize, h: usize) -> f32 {
+    let near = dilate(at, w, h, 6);
+    let out: Vec<u8> = mask.iter().zip(&near).map(|(m, a)| m & (1 - a)).collect();
+    let solid = erode(&out, w, h, 6).iter().filter(|&&v| v != 0).count();
+    solid as f32 / at.iter().filter(|&&v| v != 0).count().max(1) as f32
+}
+
 /// The area two masks share, of the area they cover together.
 pub(crate) fn overlap(a: &[u8], b: &[u8]) -> f32 {
     let n = |f: fn(u8, u8) -> bool| a.iter().zip(b).filter(|(a, b)| f(**a, **b)).count() as f32;

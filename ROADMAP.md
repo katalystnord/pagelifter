@@ -415,6 +415,15 @@ correction of every automatic step (visible, not hidden).
       alarm; with the model switched off it catches 3 of the 6 glare shots
       (43 to 61 % outside), the other 3 hold all the text and some table too.
       About 1.6 s a shot. Not yet: the gap between text blocks for the spine.
+- [x] **Pages without text** (2026-12-29): drawings, photos, blank pages. No
+      text is no opinion (fewer than 3 lines are ignored; the wood tables
+      gave none), so color and the model carry it alone. Checked by blanking
+      the print from 11 real shots: 3 of the 6 with lamp glare still had
+      table along the top edge, because the model was only heard below 85 %
+      overlap. It is now also heard when a solid piece over 6 % of the book
+      lies where it sees none. All 11 found; the 28 printed shots unchanged.
+      Still wanted: real shots of a book of drawings. ⚑ The spine from the
+      gap in the text must stay a hint beside the shadow, never the only way.
 - [x] **Photos in a book painted out as taught holders** (2026-12-29, in 0.8.0
       and 0.9.0): a taught holder's shaded side is a color of its own to the
       finder, and an orange one's is brown, so wood in 4 photos of 11 shots
