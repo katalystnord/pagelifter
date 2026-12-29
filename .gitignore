@@ -11,6 +11,8 @@ output/
 !hardware/**/*.png
 # Synthetic test fixtures (rendered, never scans of real material)
 !crates/*/tests/fixtures/*.png
+# The window icon, built into the program
+!crates/pagelifter-app/assets/*.png
 
 # Python
 __pycache__/

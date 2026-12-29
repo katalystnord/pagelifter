@@ -25,6 +25,11 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("PageLifter")
+            // Without one, eframe shows egui's own logo.
+            .with_icon(
+                eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon-256.png"))
+                    .expect("the built-in icon is a PNG"),
+            )
             .with_inner_size([1600.0, 1000.0])
             .with_min_inner_size([1100.0, 700.0])
             // PageLifter's top bar is the header bar (window buttons, drag to
