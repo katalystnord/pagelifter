@@ -5,6 +5,7 @@
 //! the fingers already known (and removed from CAPTURE), as from
 //! pagelifter-ai's finger removal; nothing is painted out then.
 //! `PL_HOLDERS=holders.json`: the taught holders, as the app keeps them.
+//! `PL_TEXT=lines.jsonl`: the text lines, from pagelifter-ocr's `lines`.
 //! `PL_BOOK=mask.png`: where the book is, used when in doubt, as from
 //! pagelifter-ai's example `find_book`.
 use pagelifter_pages::{Layout, detect_full, flatten};
@@ -40,6 +41,17 @@ fn main() -> anyhow::Result<()> {
         }
         Err(_) => Vec::new(),
     };
+    // The photo's line in the output of pagelifter-ocr's example `lines`.
+    let text: Vec<Vec<[f32; 2]>> = match std::env::var("PL_TEXT") {
+        Ok(f) => std::fs::read_to_string(f)?
+            .lines()
+            .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+            .find(|v| v["file"].as_str().is_some_and(|f| f.ends_with(&a[1])))
+            .map(|v| serde_json::from_value(v["lines"].clone()))
+            .transpose()?
+            .unwrap_or_default(),
+        Err(_) => Vec::new(),
+    };
     let mut locate = || Some(image::open(std::env::var("PL_BOOK").ok()?).ok()?.to_luma8());
     let s = detect_full(
         &img,
@@ -49,9 +61,10 @@ fn main() -> anyhow::Result<()> {
         None,
         None,
         fingers.as_ref(),
-        &[],
+        &text,
         Some(&mut locate),
     )?;
+    eprintln!("{} text lines, outside {:.2}", text.len(), s.text_outside);
     eprintln!(
         "detect {:.2?}: angle {:.2}°, {} pages",
         t.elapsed(),

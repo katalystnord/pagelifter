@@ -728,6 +728,16 @@ impl PageLifterApp {
                 if let Some(n) = note {
                     ui.label(RichText::new(n).color(ui.visuals().warn_fg_color));
                 }
+                if g.text_outside > 0.0 {
+                    ui.label(
+                        RichText::new(format!(
+                            "About {:.0} % of the text in this shot lies outside the page \
+                             outline. Check the outline, and drag its corners if it is wrong.",
+                            g.text_outside * 100.0
+                        ))
+                        .color(ui.visuals().warn_fg_color),
+                    );
+                }
                 let n = g.pages.len();
                 let lift = g.pages.iter().map(|p| p.max_lift).fold(0.0, f32::max) / px_per_mm;
                 let joined = pr.pages.iter().any(|p| p.seam.is_some());
@@ -1691,6 +1701,7 @@ impl PageLifterApp {
                     ProcState::Failed { .. } => true,
                     s => s.pages().is_some_and(|pr| {
                         pr.note.is_some()
+                            || pr.geometry.as_ref().is_some_and(|g| g.text_outside > 0.0)
                             || (pr.geometry.is_none() && self.output_of(c) != Output::AsShot)
                             || pr.pages.iter().any(|p| p.sideways.is_some())
                     }),

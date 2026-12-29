@@ -134,6 +134,10 @@ pub struct Spread {
     /// the camera (drawn on the capture, never made).
     #[serde(default)]
     pub left_out: Vec<PageGeom>,
+    /// Share of the text on the capture lying outside the paper found,
+    /// when too much of it does (see [`TEXT_INSIDE`]); else 0.
+    #[serde(default)]
+    pub text_outside: f32,
 }
 
 impl Spread {
@@ -428,6 +432,42 @@ fn corners_of(m: &[u8], w: u32, h: u32) -> Option<[[f32; 2]; 4]> {
     Some(best.map(|b| b.1))
 }
 
+/// At least this much of the text on the capture lies on the paper, or the
+/// paper found is in doubt (2026-12-29, 28 shots: right outlines hold 0.98
+/// or more, wrong ones 0.56 or less).
+pub const TEXT_INSIDE: f32 = 0.9;
+
+fn agrees(inside: f32) -> bool {
+    inside >= TEXT_INSIDE
+}
+
+/// Share of the text (by length) on the paper `mask` or under the fingers
+/// `found`; `to_det` takes a capture point to detection px. Too few lines
+/// say nothing: 1.
+fn text_inside(
+    text: &[Vec<[f32; 2]>],
+    found: &[u8],
+    mask: &[u8],
+    w: usize,
+    h: usize,
+    to_det: impl Fn([f32; 2]) -> [f32; 2],
+) -> f32 {
+    if text.len() < 3 {
+        return 1.0;
+    }
+    // Dark photos leave holes in the paper; print on them is on the page.
+    let mut on: Vec<u8> = mask.iter().zip(found).map(|(&m, &f)| m | f).collect();
+    fill_holes(&mut on, w, h);
+    let (mut n, mut of) = (0u32, 0u32);
+    for p in text.iter().flatten() {
+        let [x, y] = to_det(*p);
+        of += 1;
+        let at = x >= 0.0 && y >= 0.0 && (x as usize) < w && (y as usize) < h;
+        n += (at && on[y as usize * w + x as usize] != 0) as u32;
+    }
+    n as f32 / of.max(1) as f32
+}
+
 /// Where the book is, asked for only when color and brightness leave it in
 /// doubt (it costs seconds): a mask (white = book) over the capture, at any
 /// scale of it, e.g. from pagelifter-ai's `find_book`. It need not be exact:
@@ -458,8 +498,10 @@ fn on_detection(m: &GrayImage, fw: u32, fh: u32, rect: Option<&Rectify>) -> Vec<
 /// mask (white = finger or hand) over the capture, at any scale of it,
 /// e.g. from pagelifter-ai's finger removal. It replaces the fingers this
 /// crate would find by their colour; the edges are bridged under it.
-/// `text`: the text lines found on the capture (raw pixels), for the page
-/// model; only written to the edge dump (`PAGELIFTER_DEBUG_EDGES`) so far.
+/// `text`: the text lines found on the whole capture (raw pixels), by a
+/// reader that knows nothing of the paper: a second witness. Text outside
+/// the paper found is a doubt (`locate` is asked), and settles which of the
+/// two is right when they disagree.
 /// `locate`: see [`Locate`].
 #[allow(clippy::too_many_arguments)]
 pub fn detect_full(
@@ -552,7 +594,17 @@ pub fn detect_full(
     // In doubt, a model is asked where the book is, and overrules this only
     // where the two disagree: hands holding the book also leave a doubt, and
     // they are dealt with above.
-    if !first.sure
+    // Text outside the paper is such a doubt too, however sure the colors.
+    let inside_of = |found: &[u8], mask: &[u8]| {
+        if outline.is_some() {
+            return 1.0; // put by hand: not questioned
+        }
+        text_inside(text, found, mask, w as usize, h as usize, |p| {
+            rect.map_or(p, |r| r.from_raw(p)).map(|v| v / sh as f32)
+        })
+    };
+    let mut inside = inside_of(&found.mask, &mask);
+    if (!first.sure || !agrees(inside))
         && let Some(m) = locate.and_then(|l| l())
         && let Some(f) = located(
             &first,
@@ -562,8 +614,13 @@ pub fn detect_full(
             &on_detection(&m, fw, fh, rect),
         )
     {
-        (found, mask) = paper_of(&f);
-        first = f;
+        let (found2, mask2) = paper_of(&f);
+        let inside2 = inside_of(&found2.mask, &mask2);
+        // The text decides, when it is clearly for the first.
+        if inside2 >= inside || agrees(inside2) {
+            (found, mask, inside) = (found2, mask2, inside2);
+            first = f;
+        }
     }
     let cover = first.cover;
     // A cloth cover showing beyond the pages is bright like paper but
@@ -874,6 +931,7 @@ pub fn detect_full(
             .collect(),
         rectify: rect.cloned(),
         left_out: Vec::new(),
+        text_outside: if agrees(inside) { 0.0 } else { 1.0 - inside },
     })
 }
 
@@ -3107,6 +3165,51 @@ mod tests {
         // A clear case costs nothing.
         assert!(right(&find(&shot(false), &mut asked)));
         assert_eq!(asked, 1);
+    }
+
+    /// 2026-12-29: text read on the whole capture is a second witness. A
+    /// page beside a dark one is all the paper the colors see, and they are
+    /// sure of it; the text on the other says there is more.
+    #[test]
+    fn text_outside_the_paper_is_a_doubt() {
+        let img = RgbImage::from_fn(4000, 3000, |x, y| {
+            let page = (700..2300).contains(&y);
+            image::Rgb(match x {
+                2000..3000 if page => [215, 213, 208],
+                1000..2000 if page => [31, 31, 33],
+                _ => [28, 28, 30],
+            })
+        });
+        let line = |x: f32, y: f32| {
+            (0..60)
+                .map(|i| [x + i as f32 * 12.0, y])
+                .collect::<Vec<_>>()
+        };
+        let rows = |x: f32| (0..10).map(move |k| line(x, 900.0 + 120.0 * k as f32));
+        let right: Vec<_> = rows(2140.0).collect();
+        let both: Vec<_> = rows(1140.0).chain(rows(2140.0)).collect();
+        let find = |text: &[Vec<[f32; 2]>], mask: Option<GrayImage>| {
+            let mut asked = 0;
+            let mut locate = || {
+                asked += 1;
+                mask.clone()
+            };
+            let l = Some(&mut locate as Locate);
+            let s = detect_full(&img, Layout::Auto, None, &[], None, None, None, text, l).unwrap();
+            (s.text_outside, asked)
+        };
+        // All text on the paper, or too little to go by: nothing is asked.
+        assert_eq!(find(&right, None), (0.0, 0));
+        assert_eq!(find(&both[..2], None), (0.0, 0));
+        // Text beside it: asked, and told when nothing better is found.
+        let (out, asked) = find(&both, None);
+        assert!((out - 0.5).abs() < 0.05 && asked == 1, "{out} {asked}");
+        // A model pointing at a place with less text does not win.
+        let off = GrayImage::from_fn(1000, 750, |x, y| {
+            image::Luma([((500..750).contains(&x) && (175..300).contains(&y)) as u8 * 255])
+        });
+        let (out, asked) = find(&both, Some(off));
+        assert!((out - 0.5).abs() < 0.05 && asked == 1, "{out} {asked}");
     }
 
     /// One corner put by hand on the book: the other three are found from

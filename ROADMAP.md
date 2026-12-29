@@ -407,6 +407,14 @@ correction of every automatic step (visible, not hidden).
       covered); the surface's own colours are never a hand (light wood is
       skin-coloured). The dark-mat path is unchanged (22 shots identical).
       Synthetic: wood, mid-grey ramp, blue cloth found as on the mat.
+- [x] **The text as a second witness** (2026-12-29, David's idea): text lines
+      are found on the whole capture, knowing nothing of the paper. More than
+      10 % of them outside the paper found is a doubt: the model is asked, and
+      where it and the colors disagree the text can veto the model. Still
+      outside: said on the Pages card. 28 shots: pages unchanged and no false
+      alarm; with the model switched off it catches 3 of the 6 glare shots
+      (43 to 61 % outside), the other 3 hold all the text and some table too.
+      About 1.6 s a shot. Not yet: the gap between text blocks for the spine.
 - [x] **Photos in a book painted out as taught holders** (2026-12-29, in 0.8.0
       and 0.9.0): a taught holder's shaded side is a color of its own to the
       finder, and an orange one's is brown, so wood in 4 photos of 11 shots

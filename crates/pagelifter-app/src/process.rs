@@ -439,7 +439,7 @@ struct Cached {
     checks: Vec<PageCheck>,
 }
 
-const ENGINE: &str = "pagelift-pages cylinder v7 + supports v4 + cloth step v1 + edge curve v1 + doc-ori + PP-OCRv6 tiny det/small rec + checks v1";
+const ENGINE: &str = "pagelift-pages cylinder v8 + supports v4 + cloth step v1 + edge curve v1 + doc-ori + PP-OCRv6 tiny det/small rec + checks v1";
 
 /// Turn a page only when the classifier is this sure (measured ≈ 0.90–0.93
 /// on real pages; text-free pages fall well below).
@@ -703,25 +703,25 @@ fn run(
         Some(r) => (r.image, Some(r.mask)),
         None => (img, None),
     };
-    // The text lines on the capture, for the page model (in the making:
-    // only with PAGELIFTER_DEBUG_EDGES set, where they are dumped).
-    let text =
-        if !as_shot && job.level_lines && std::env::var_os("PAGELIFTER_DEBUG_EDGES").is_some() {
-            match reader
-                .get_or_insert_with(|| {
-                    Reader::load(&Reader::default_dir()).map_err(|e| format!("{e:#}"))
-                })
-                .as_mut()
-            {
-                Ok(r) => r.text_curves(&img).unwrap_or_else(|e| {
-                    log::warn!("text lines on the capture: {e:#}");
-                    Vec::new()
-                }),
-                Err(_) => Vec::new(),
-            }
-        } else {
-            Vec::new()
-        };
+    // The text on the whole capture, read before any page is looked for: a
+    // second witness to where the pages are (pagelifter_pages::detect_full).
+    let text = if as_shot {
+        Vec::new()
+    } else {
+        match reader
+            .get_or_insert_with(|| {
+                Reader::load(&Reader::default_dir()).map_err(|e| format!("{e:#}"))
+            })
+            .as_mut()
+        {
+            Ok(r) => r.text_curves(&img).unwrap_or_else(|e| {
+                log::warn!("text lines on the capture: {e:#}");
+                Vec::new()
+            }),
+            Err(_) => Vec::new(),
+        }
+    };
+    mark("text on the capture");
     let (images, geometry, note) = if as_shot {
         (vec![img], None, None)
     } else {
