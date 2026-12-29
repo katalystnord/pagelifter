@@ -96,6 +96,7 @@ impl PageLifterApp {
         self.notice = None;
         self.error = None;
         self.outline_edit = false;
+        self.drafts.clear();
         self.adjust_base = None;
         self.adjust_base_rx = None;
         self.adjust_preview = None;
@@ -127,6 +128,7 @@ impl PageLifterApp {
         let n = p.file.pages.len();
         let title = p.file.title.clone();
         self.selected = p.file.pages.last().map(|c| c.id);
+        self.remember_place(&p.dir.clone());
         self.project = Some(p);
         self.requeue_all();
         let pages = format!("{n} page{}", if n == 1 { "" } else { "s" });
@@ -188,16 +190,26 @@ impl PageLifterApp {
                         }
                     }
                 });
+            ui.separator();
+            if ui
+                .button("Open from another folder…")
+                .on_hover_text("Choose a project's folder (the one with project.json in it)")
+                .clicked()
+            {
+                ui.close();
+                chosen = rfd::FileDialog::new()
+                    .set_title("Open a project's folder")
+                    .pick_folder();
+            }
             if let Some(d) = chosen {
                 self.open_project(&d, false);
             }
         });
-        let r = r.response.on_hover_text(format!(
-            "Open an earlier project to look at it or go on scanning it (from {})",
-            self.config.projects_root.display()
-        ));
+        let r = r
+            .response
+            .on_hover_text("Open an earlier project to look at it or go on scanning it");
         if r.clicked() {
-            self.project_list = pagelifter_core::list_projects(&self.config.projects_root);
+            self.project_list = self.known_projects();
         }
     }
 
@@ -413,6 +425,7 @@ impl PageLifterApp {
     /// Puts the spine of capture `id` by hand (None: found again) and
     /// makes its pages again.
     pub fn put_spine(&mut self, id: u64, spine: Option<pagelifter_core::SpineEdit>) {
+        self.drafts.remove(&id);
         self.remember_hand(id);
         let Some(p) = self.project.as_mut() else {
             return;
@@ -442,6 +455,7 @@ impl PageLifterApp {
     /// Undoes the last correction by hand of capture `id` (outline or
     /// spine, or Automatic) and makes its pages again.
     pub fn undo_hand(&mut self, id: u64) {
+        self.drafts.remove(&id);
         let Some(i) = self.hand_undo.iter().rposition(|h| h.0 == id) else {
             return;
         };
@@ -477,9 +491,34 @@ impl PageLifterApp {
         }
     }
 
+    /// Puts capture `id`'s outline and spine by hand, both at once (one step
+    /// for Undo correction), and makes its pages again.
+    pub(crate) fn put_shape(
+        &mut self,
+        id: u64,
+        outline: Option<pagelifter_core::OutlineEdit>,
+        spine: Option<pagelifter_core::SpineEdit>,
+    ) {
+        self.remember_hand(id);
+        let Some(p) = self.project.as_mut() else {
+            return;
+        };
+        if let Err(e) = p
+            .set_outline(id, outline)
+            .and_then(|_| p.set_spine(id, spine))
+        {
+            self.error = Some(format!("Could not save the correction: {e:#}"));
+            return;
+        }
+        if let Some(c) = p.file.capture(id).cloned() {
+            self.queue_processing(&c);
+        }
+    }
+
     /// Corrects the outline of capture `id` by hand (None: as found) and
     /// makes its pages again.
     pub fn put_outline(&mut self, id: u64, outline: Option<pagelifter_core::OutlineEdit>) {
+        self.drafts.remove(&id);
         self.remember_hand(id);
         let Some(p) = self.project.as_mut() else {
             return;

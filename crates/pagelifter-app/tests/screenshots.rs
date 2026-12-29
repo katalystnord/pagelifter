@@ -1492,6 +1492,10 @@ fn the_spine_dragged_by_hand() {
         modifiers: egui::Modifiers::NONE,
     });
     h.step();
+    // Only drawn so far: nothing is made until asked for.
+    assert_eq!(h.state().spine_of(id), None);
+    assert_eq!(h.state().pages_finished(), 1);
+    make_pages(&mut h);
     let f = h.state().spine_of(id).expect("the spine put by hand");
     wait(&mut h, "pages made again", |a| a.pages_finished() == 1);
     let moved = widths(&h);
@@ -1523,6 +1527,7 @@ fn the_spine_dragged_by_hand() {
         .spine_grips_on_screen
         .expect("the grips are drawn");
     drag(&mut h, bottom, bottom + egui::vec2(-60.0, 0.0), |_| {});
+    make_pages(&mut h);
     assert!(
         matches!(
             h.state().spine_of(id),
@@ -1548,6 +1553,106 @@ fn the_spine_dragged_by_hand() {
         .unwrap()
         .save(out.join("36b-spine-one-end-light.png"))
         .unwrap();
+}
+
+/// The Save menu says that all is saved and where; the project is renamed,
+/// copied, moved, and new projects go in a folder of the user's choice. All
+/// of them stay in Open….
+#[test]
+fn where_a_project_is_saved() {
+    let _serial = serial();
+    let root = tempfile::tempdir().unwrap();
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/screenshots");
+    std::fs::create_dir_all(&out).unwrap();
+    let config = AppConfig {
+        fake_camera: true,
+        fake_still: None,
+        projects_root: root.path().join("p"),
+        config_dir: root.path().join("config"),
+        scan_button: false,
+    };
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1340.0, 830.0))
+        .with_theme(egui::Theme::Dark)
+        .build_eframe(|cc| PageLifterApp::new(cc, config));
+    h.state_mut().theme = ThemePref::Dark;
+    let steps = |h: &mut Harness<'_, PageLifterApp>| {
+        for _ in 0..4 {
+            h.step();
+        }
+    };
+    wait(&mut h, "live preview", |a| a.has_live_image());
+    h.get_by_label("Save").click();
+    steps(&mut h);
+    h.get_by_label("Choose the folder for new projects…");
+    h.key_press(egui::Key::Escape);
+    steps(&mut h);
+    h.key_press(egui::Key::Space);
+    wait(&mut h, "capture", |a| a.page_count() == 1);
+    wait(&mut h, "page processing", |a| a.pages_finished() == 1);
+    let first = h.state().project_dir().unwrap();
+    h.get_by_label("Save").click();
+    steps(&mut h);
+    h.get_by_label_contains("Everything is saved");
+    h.get_by_label("Move to another folder…");
+    h.render()
+        .unwrap()
+        .save(out.join("51-save-menu-dark.png"))
+        .unwrap();
+    h.state_mut().theme = ThemePref::Light;
+    for _ in 0..3 {
+        h.step();
+    }
+    h.render()
+        .unwrap()
+        .save(out.join("51-save-menu-light.png"))
+        .unwrap();
+    h.state_mut().theme = ThemePref::Dark;
+    h.step();
+    h.key_press(egui::Key::Escape);
+    steps(&mut h);
+
+    let usb = root.path().join("usb");
+    std::fs::create_dir(&usb).unwrap();
+    h.state_mut().rename_project("Nordic trees");
+    h.state_mut().place_project(usb.clone(), true);
+    wait(&mut h, "the copy", |a| !a.moving_project());
+    assert_eq!(
+        h.state().project_dir().unwrap(),
+        first,
+        "a copy: stays here"
+    );
+    h.state_mut().place_project(usb.clone(), false);
+    wait(&mut h, "the move", |a| !a.moving_project());
+    let now = h.state().project_dir().unwrap();
+    assert!(now.starts_with(usb.canonicalize().unwrap()) && !first.exists());
+    // It goes on there: the pages are there, a new shot lands there.
+    assert_eq!(h.state().pages_finished(), 1);
+    std::thread::sleep(Duration::from_millis(300));
+    h.key_press(egui::Key::Space);
+    wait(&mut h, "capture", |a| a.page_count() == 2);
+    assert!(now.join("captures/0002.jpg").exists());
+    assert_eq!(h.state().known_titles(), ["Nordic trees", "Nordic trees"]);
+    // New projects elsewhere.
+    let books = root.path().join("books");
+    std::fs::create_dir(&books).unwrap();
+    h.state_mut().set_projects_folder(books.clone());
+    wait(&mut h, "page processing", |a| a.pages_finished() == 2);
+    h.get_by_label("New project").click();
+    steps(&mut h);
+    h.key_press(egui::Key::Space);
+    wait(&mut h, "capture", |a| a.page_count() == 1);
+    assert!(h.state().project_dir().unwrap().starts_with(&books));
+    assert_eq!(h.state().known_titles().len(), 3);
+}
+
+/// Presses Make the pages in the bar over a corrected outline.
+fn make_pages(h: &mut Harness<'_, PageLifterApp>) {
+    for _ in 0..2 {
+        h.step();
+    }
+    h.get_by_label("Make the pages").click();
+    h.step();
 }
 
 /// Drags `from` → `to` with the primary button, in small steps; `mid`
@@ -1634,6 +1739,28 @@ fn the_outline_corrected_by_hand() {
             .save(out.join("37-edit-outline-dark.png"))
             .unwrap();
     });
+    // A draft: no pages are made from it yet.
+    assert_eq!(h.state().outline_of(id), None);
+    assert_eq!(h.state().pages_finished(), 1);
+    wait(&mut h, "the look for the others", |a| {
+        a.draft_of(id) == Some(false)
+    });
+    h.step();
+    h.render()
+        .unwrap()
+        .save(out.join("37a-outline-draft-dark.png"))
+        .unwrap();
+    h.state_mut().theme = ThemePref::Light;
+    for _ in 0..3 {
+        h.step();
+    }
+    h.render()
+        .unwrap()
+        .save(out.join("37a-outline-draft-light.png"))
+        .unwrap();
+    h.state_mut().theme = ThemePref::Dark;
+    h.step();
+    make_pages(&mut h);
     // At once, while the pages are made again: the outline let go stays
     // on show, dashed, and says so.
     h.step();
@@ -1682,7 +1809,32 @@ fn the_outline_corrected_by_hand() {
         .unwrap();
     let top_left = h.state().outline_on_screen[4];
     let bottom_left = h.state().outline_on_screen[7];
+    // Undo move takes the only move back, and the draft with it.
     drag(&mut h, top_left, top_left + egui::vec2(60.0, 0.0), |_| {});
+    for _ in 0..2 {
+        h.step();
+    }
+    h.get_by_label("Undo move").click();
+    for _ in 0..2 {
+        h.step();
+    }
+    assert_eq!(h.state().draft_of(id), None);
+    // Nor does Discard leave anything.
+    drag(&mut h, top_left, top_left + egui::vec2(60.0, 0.0), |_| {});
+    for _ in 0..2 {
+        h.step();
+    }
+    h.get_by_label("Discard").click();
+    for _ in 0..2 {
+        h.step();
+    }
+    assert_eq!(
+        (h.state().draft_of(id), h.state().outline_of(id)),
+        (None, None)
+    );
+    assert_eq!(h.state().pages_finished(), 1);
+    drag(&mut h, top_left, top_left + egui::vec2(60.0, 0.0), |_| {});
+    make_pages(&mut h);
     let e = h.state().outline_of(id).expect("the corner moved");
     assert!(e.corners[0].is_some(), "{e:?}");
     assert!(e.corners[1..].iter().all(Option::is_none), "{e:?}");
@@ -2437,6 +2589,18 @@ fn each_shot_split_automatically_and_changed_after() {
             .click_secondary();
         for _ in 0..3 {
             h.step();
+        }
+        // The menu opens over the status pill, not under it: every row has
+        // the menu's own background at its right end.
+        let shot = h.render().unwrap();
+        shot.save(out.join(format!("50-shot-menu-over-status-{name}.png")))
+            .unwrap();
+        let row_color = |label: &str| {
+            let r = h.get_by_label(label).rect();
+            *shot.get_pixel(r.right() as u32 - 4, r.center().y as u32)
+        };
+        for row in ["↻ Reshoot", "‹ Move earlier", "Move later ›"] {
+            assert_eq!(row_color(row), row_color("Remove shot"), "{row} is covered");
         }
         h.get_by_label("Move later ›").click();
         for _ in 0..3 {

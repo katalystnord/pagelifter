@@ -1803,7 +1803,8 @@ impl PageLifterApp {
         let Some(card) = self.rail else { return };
         let left = rail.response.rect.right() + 8.0;
         let width = 380.0_f32.min(canvas.right() - left - 16.0).max(240.0);
-        let max_h = (canvas.bottom() - top - 24.0).max(160.0);
+        // Ends above the status pill at the canvas's bottom left.
+        let max_h = (canvas.bottom() - top - 76.0).max(160.0);
         let mut close = false;
         egui::Area::new(egui::Id::unique("rail-card").with(card.label()))
             .order(egui::Order::Middle)

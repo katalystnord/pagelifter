@@ -88,6 +88,12 @@ impl PageLifterApp {
             .flatten()
     }
 
+    /// Tests: the titles Open… lists.
+    #[doc(hidden)]
+    pub fn known_titles(&self) -> Vec<String> {
+        self.known_projects().into_iter().map(|e| e.title).collect()
+    }
+
     /// Tests: the outline corrected by hand on capture `id`.
     #[doc(hidden)]
     pub fn outline_of(&self, id: u64) -> Option<pagelifter_core::OutlineEdit> {

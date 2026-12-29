@@ -211,9 +211,16 @@ impl PageLifterApp {
         } else {
             self.image_view(ui, full, &painter, pal);
         }
-        // In Page view only (All pages has the room for the shots), and
-        // not while cropping: it would cover the page's corner handles.
-        if self.mode == CentreMode::Page && !(self.crop_edit || self.outline_edit) {
+        // In Page view only (All pages has the room for the shots), and not
+        // while cropping nor in Original: it would cover the page's corner
+        // handles, which are always there to drag. (The strip shows the
+        // live camera as well.)
+        let handles = self.crop_edit
+            || !self.view_flat
+            || self
+                .page_in_view()
+                .is_some_and(|id| self.flat_pages(id).is_none());
+        if self.mode == CentreMode::Page && !handles {
             self.live_inset(&painter, full, pal);
         }
         self.mode_bar(ui, full, pal);
@@ -232,13 +239,10 @@ impl PageLifterApp {
             ),
             galley.size() + Vec2::new(40.0, 16.0),
         );
-        let fg = ui.ctx().layer_painter(egui::LayerId::new(
-            egui::Order::Foreground,
-            ui.scope_id().with("pill"),
-        ));
-        fg.rect_filled(pill, CornerRadius::same(12), pal.pill_bg);
-        fg.circle_filled(pill.left_center() + Vec2::new(16.0, 0.0), 6.0, color);
-        fg.galley(pill.min + Vec2::new(30.0, 8.0), galley, pal.pill_text);
+        // On the canvas itself: menus open over it, never under it.
+        painter.rect_filled(pill, CornerRadius::same(12), pal.pill_bg);
+        painter.circle_filled(pill.left_center() + Vec2::new(16.0, 0.0), 6.0, color);
+        painter.galley(pill.min + Vec2::new(30.0, 8.0), galley, pal.pill_text);
         // An error stays until it is read and closed.
         if has_error
             && ui
@@ -355,7 +359,8 @@ impl PageLifterApp {
         let viewing = self.page_in_view();
         let insert_after = self.insert_point();
         let bar = egui::Area::new(ui.scope_id().with("mode-bar"))
-            .order(egui::Order::Foreground)
+            // Below Foreground, where egui opens menus.
+            .order(egui::Order::Middle)
             .fixed_pos(full.min + Vec2::new(16.0, 12.0))
             .constrain_to(full)
             .show(ui.ctx(), |ui| {
@@ -467,7 +472,7 @@ impl PageLifterApp {
                                 ui.separator();
                                 if ui
                                     .add_enabled(outline_found, egui::Button::selectable(self.outline_edit, "Edit outline"))
-                                    .on_hover_text("The corners can always be dragged; this adds a handle in the middle of each edge too, to move a whole edge. The pages are made again from the outline you leave. Undo correction takes back the last one; Automatic (the Pages card, on the left) finds it all again.")
+                                    .on_hover_text("The corners can always be dragged; this adds a handle in the middle of each edge too, to move a whole edge. Nothing is made until you press Make the pages. Undo correction takes back the last one; Automatic (the Pages card, on the left) finds it all again.")
                                     .on_disabled_hover_text("No page outline found on this capture (or not yet)")
                                     .clicked()
                                 {
@@ -599,6 +604,10 @@ impl PageLifterApp {
                 Goes::Section("Output"),
             ),
         ];
+        if self.drafts.contains_key(&c.id) && !self.view_flat {
+            self.draft_row(ui, c.id, pal);
+            return;
+        }
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             ui.label(RichText::new("Photo to page:").color(pal.pill_text))
@@ -890,7 +899,9 @@ impl PageLifterApp {
                         t.resolution_vec2().x,
                         ppp,
                     );
-                    self.draw_outline(painter, full, img_rect, cap, pal);
+                    if !self.drafts.contains_key(&cap.id) {
+                        self.draw_outline(painter, full, img_rect, cap, pal);
+                    }
                     self.while_remade(ui, painter, full, img_rect, cap, pal);
                     self.drag_point = None;
                     self.spine_handle(ui, painter, full, img_rect, cap, pal);
@@ -1087,7 +1098,8 @@ impl PageLifterApp {
         pal: &Palette,
     ) {
         egui::Area::new(ui.scope_id().with("zoom-controls"))
-            .order(egui::Order::Foreground)
+            // Below Foreground, where egui opens menus.
+            .order(egui::Order::Middle)
             .fixed_pos(full.right_bottom() - Vec2::new(16.0, 34.0))
             .pivot(egui::Align2::RIGHT_BOTTOM)
             .constrain_to(full)

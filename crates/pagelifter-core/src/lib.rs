@@ -311,20 +311,23 @@ pub fn list_projects(root: &Path) -> Vec<ProjectEntry> {
     };
     let mut v: Vec<ProjectEntry> = rd
         .filter_map(|e| e.ok())
-        .filter_map(|e| {
-            let f = e.path().join("project.json");
-            let changed = f.metadata().ok()?.modified().ok()?;
-            let p: ProjectFile = serde_json::from_slice(&std::fs::read(&f).ok()?).ok()?;
-            Some(ProjectEntry {
-                dir: e.path(),
-                title: p.title,
-                pages: p.pages.len(),
-                changed,
-            })
-        })
+        .filter_map(|e| project_entry(&e.path()))
         .collect();
     v.sort_by_key(|e| std::cmp::Reverse(e.changed));
     v
+}
+
+/// The project in the folder `dir`, for a list of projects.
+pub fn project_entry(dir: &Path) -> Option<ProjectEntry> {
+    let f = dir.join("project.json");
+    let changed = f.metadata().ok()?.modified().ok()?;
+    let p: ProjectFile = serde_json::from_slice(&std::fs::read(&f).ok()?).ok()?;
+    Some(ProjectEntry {
+        dir: dir.into(),
+        title: p.title,
+        pages: p.pages.len(),
+        changed,
+    })
 }
 
 /// The app was called PageLift until 2026-12-05: when `new` does not exist
@@ -339,7 +342,76 @@ pub fn adopt_former(new: &Path, old: &Path) {
     }
 }
 
+/// Copies the project folder `dir` into the folder `into`, under its own name
+/// (numbered when that is taken); `keep` false: moves it. Returns the new
+/// folder. The original is only removed once every file of the copy has been
+/// found to be there in full.
+pub fn relocate(dir: &Path, into: &Path, keep: bool) -> anyhow::Result<PathBuf> {
+    let from = dir.canonicalize()?;
+    let into = into.canonicalize()?;
+    anyhow::ensure!(
+        !into.starts_with(&from),
+        "that folder is inside the project itself"
+    );
+    let name = from
+        .file_name()
+        .context("the project has no folder name")?
+        .to_string_lossy()
+        .into_owned();
+    if !keep && from.parent() == Some(into.as_path()) {
+        return Ok(dir.into()); // there already
+    }
+    let mut to = into.join(&name);
+    let mut n = 2;
+    while to.exists() {
+        to = into.join(format!("{name} ({n})"));
+        n += 1;
+    }
+    if !keep && std::fs::rename(&from, &to).is_ok() {
+        return Ok(to); // on the same disk
+    }
+    if let Err(e) = copy_tree(&from, &to) {
+        // Only what this copy made.
+        let _ = std::fs::remove_dir_all(&to);
+        return Err(e.context(format!("could not copy to {}", to.display())));
+    }
+    if !keep {
+        std::fs::remove_dir_all(&from).with_context(|| {
+            format!(
+                "the project is now in {}, but the old folder could not be removed",
+                to.display()
+            )
+        })?;
+    }
+    Ok(to)
+}
+
+fn copy_tree(from: &Path, to: &Path) -> anyhow::Result<()> {
+    std::fs::create_dir(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let (a, b) = (e.path(), to.join(e.file_name()));
+        if e.file_type()?.is_dir() {
+            copy_tree(&a, &b)?;
+        } else {
+            std::fs::copy(&a, &b)?;
+            anyhow::ensure!(
+                a.metadata()?.len() == b.metadata()?.len(),
+                "{} was not copied in full",
+                a.display()
+            );
+        }
+    }
+    Ok(())
+}
+
 impl Project {
+    /// Gives the project another title (its folder keeps its name).
+    pub fn rename(&mut self, title: &str) -> anyhow::Result<()> {
+        let was = std::mem::replace(&mut self.file.title, title.into());
+        self.save().inspect_err(|_| self.file.title = was)
+    }
+
     /// Create a new project folder `<root>/<date time> <title>`.
     pub fn create(root: &Path, title: &str, profile: Profile) -> anyhow::Result<Project> {
         let now = Local::now();
@@ -899,6 +971,33 @@ mod tests {
             camera: "test".into(),
             calibration: None,
         }
+    }
+
+    #[test]
+    fn a_project_is_copied_moved_and_renamed() {
+        let root = tempfile::tempdir().unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let mut p = Project::create(root.path(), "Trees", Profile::BookSpread).unwrap();
+        p.add(&shot(b"photo"), None).unwrap();
+        p.rename("Nordic trees").unwrap();
+        // A copy: both are whole.
+        let copy = relocate(&p.dir, other.path(), true).unwrap();
+        let c = Project::open(&copy).unwrap();
+        assert_eq!(c.file.title, "Nordic trees");
+        assert_eq!(
+            std::fs::read(copy.join(&c.file.pages[0].file)).unwrap(),
+            b"photo"
+        );
+        assert!(p.dir.join("project.json").exists());
+        // Moved to where its name is taken: numbered, nothing overwritten.
+        let moved = relocate(&p.dir, other.path(), false).unwrap();
+        assert_ne!(moved, copy);
+        assert!(!p.dir.exists());
+        assert_eq!(Project::open(&moved).unwrap().file.pages.len(), 1);
+        assert_eq!(list_projects(other.path()).len(), 2);
+        // Not into itself.
+        assert!(relocate(&moved, &moved.join("captures"), true).is_err());
+        assert!(moved.join("project.json").exists());
     }
 
     #[test]

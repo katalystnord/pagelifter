@@ -3611,6 +3611,7 @@ dependencies = [
  "epaint_default_fonts",
  "heifer",
  "image",
+ "libc",
  "log",
  "pagelifter-ai",
  "pagelifter-capture",

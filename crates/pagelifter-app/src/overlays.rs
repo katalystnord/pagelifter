@@ -180,6 +180,22 @@ pub(crate) struct ShapeShown {
     pub(crate) spine: Option<[[f32; 2]; 2]>,
 }
 
+/// A draft's first shape: the outline as it stands, with what of it was
+/// put by hand before.
+fn draft_from(
+    c: &Capture,
+    corners: [[f32; 2]; 4],
+    g: &pagelifter_pages::Spread,
+) -> crate::outline_draft::Shape {
+    crate::outline_draft::Shape {
+        corners,
+        put: std::array::from_fn(|i| c.outline.is_some_and(|o| o.corners[i].is_some())),
+        refound: [false; 4],
+        spine: g.spine.map(|s| s.map(|p| g.to_raw(p))),
+        spine_put: c.spine.is_some(),
+    }
+}
+
 /// What of the spine is dragged: one of its ends (by its grip), or the
 /// whole line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -667,10 +683,18 @@ impl PageLifterApp {
         let (bl, _) = ends(&first.bottom);
         let (_, tr) = ends(&last.top);
         let (_, br) = ends(&last.bottom);
+        // A draft being drawn stands in for what was found.
+        let draft = self.drafts.get(&c.id).map(|d| d.shape);
+        let on = |p: [f32; 2]| img_rect.min + Vec2::new(p[0], p[1]) * k;
+        let [tl, tr, br, bl] = draft.map_or([tl, tr, br, bl], |s| s.corners.map(on));
         let mid_of = |v: &Vec<[f32; 2]>| at(&v[v.len() / 2]);
         let (tm, bm) = match (&g.spine, g.pages.len()) {
             (Some([t, b]), 2) => (at(t), at(b)),
             _ => (mid_of(&first.top), mid_of(&first.bottom)),
+        };
+        let (tm, bm) = match draft {
+            Some(_) => (tl + (tr - tl) / 2.0, bl + (br - bl) / 2.0),
+            None => (tm, bm),
         };
         let corners = [tl, tr, br, bl];
         let raw = |p: Pos2| {
@@ -747,8 +771,15 @@ impl PageLifterApp {
                 ));
             }
         }
+        // The draft as it stands: straight from corner to corner.
+        if draft.is_some() && live.is_none() {
+            painter.with_clip_rect(full).add(egui::Shape::closed_line(
+                corners.to_vec(),
+                Stroke::new(2.0, pal.selection),
+            ));
+        }
         // Named once, at the first corner, as the spine is.
-        if !all && live.is_none() && full.contains(tl) {
+        if !all && draft.is_none() && live.is_none() && full.contains(tl) {
             pill(
                 &painter.with_clip_rect(full),
                 tl - down * 24.0 + across * 40.0,
@@ -814,15 +845,19 @@ impl PageLifterApp {
                 && d.length() > 2.0
             {
                 // Each corner moved is put where it was let go, in capture
-                // pixels as shot; the others keep what they had.
-                let mut e = c.outline.unwrap_or_default();
-                for (i, m) in moves(h, d) {
-                    e.corners[i] = Some(raw(corners[i] + m));
-                    if let Some(s) = self.shape_shown.as_mut() {
-                        s.corners[i] = raw(corners[i] + m);
+                // pixels as shot; the pages are made when the draft is done.
+                let moved: Vec<(usize, [f32; 2])> = moves(h, d)
+                    .into_iter()
+                    .map(|(i, m)| (i, raw(corners[i] + m)))
+                    .collect();
+                let now = draft_from(c, corners.map(raw), &g);
+                self.change_draft(c.id, now, true, |s| {
+                    for (i, p) in moved {
+                        s.corners[i] = p;
+                        s.put[i] = true;
+                        s.refound[i] = false;
                     }
-                }
-                self.put_outline(c.id, Some(e));
+                });
             }
         }
     }
@@ -852,7 +887,9 @@ impl PageLifterApp {
             let q = g.to_raw(*p);
             img_rect.min + Vec2::new(q[0], q[1]) * k
         };
-        let (top, bot) = (at(&t), at(&b));
+        let on = |p: [f32; 2]| img_rect.min + Vec2::new(p[0], p[1]) * k;
+        let draft = self.drafts.get(&c.id).and_then(|d| d.shape.spine);
+        let (top, bot) = draft.map_or((at(&t), at(&b)), |[t, b]| (on(t), on(b)));
         let down = (bot - top).normalized();
         let grips = [top - down * SPINE_GRIP, bot + down * SPINE_GRIP];
         self.spine_on_screen = Some(top + (bot - top) / 2.0);
@@ -925,16 +962,30 @@ impl PageLifterApp {
                     SpinePart::Bottom => (Vec2::ZERO, d),
                     SpinePart::Line => (d, d),
                 };
-                if let Some(s) = self.shape_shown.as_mut().filter(|s| s.id == c.id) {
-                    s.spine = Some([raw(top + dt), raw(bot + db)]);
-                }
-                self.put_spine(
-                    c.id,
-                    Some(pagelifter_core::SpineEdit::Ends {
-                        top: raw(top + dt),
-                        bottom: raw(bot + db),
-                    }),
-                );
+                let put = [raw(top + dt), raw(bot + db)];
+                let ends = |v: &Vec<[f32; 2]>, last: bool| {
+                    let p = if last { v.last() } else { v.first() };
+                    p.map_or([0.0; 2], |p| g.to_raw(*p))
+                };
+                let (l, r) = (&g.pages[0], &g.pages[g.pages.len() - 1]);
+                let corners = [
+                    ends(&l.top, false),
+                    ends(&r.top, true),
+                    ends(&r.bottom, true),
+                    ends(&l.bottom, false),
+                ];
+                self.change_draft(c.id, draft_from(c, corners, &g), false, |s| {
+                    s.spine = Some(put);
+                    s.spine_put = true;
+                });
+            }
+        }
+        // The draft's own line, where draw_outline draws the one found.
+        if draft.is_some() && moved == [Vec2::ZERO; 2] {
+            let clip = painter.with_clip_rect(full);
+            clip.line_segment(grips, Stroke::new(3.0, pal.ok));
+            for p in grips {
+                clip.circle(p, 7.0, pal.ok, Stroke::new(1.5, Color32::WHITE));
             }
         }
         if moved != [Vec2::ZERO; 2] {

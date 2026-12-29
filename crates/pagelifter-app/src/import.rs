@@ -294,7 +294,7 @@ impl PageLifterApp {
             ));
             return;
         }
-        if self.import_rx.is_some() {
+        if self.import_rx.is_some() || self.moving_project() {
             self.notice = Some("Photos are still being added; add these when it is done.".into());
             return;
         }

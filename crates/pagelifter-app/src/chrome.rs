@@ -186,7 +186,6 @@ impl PageLifterApp {
                 |ui| {
                     ui.label(RichText::new("PageLifter").strong().size(16.0));
                     ui.separator();
-                    ui.label("Project");
                     if self.project.is_none() {
                         ui.add(
                             egui::TextEdit::singleline(&mut self.title)
@@ -208,6 +207,7 @@ impl PageLifterApp {
                         }
                     }
                     ui.separator();
+                    self.save_menu(ui);
                     self.open_menu(ui);
                     self.add_photos_button(ui);
                     ui.separator();
@@ -314,8 +314,13 @@ impl PageLifterApp {
                         } else {
                             let mut manual = self.focus_manual && caps.manual.is_some();
                             if caps.auto {
-                                ui.selectable_value(&mut manual, false, "Auto")
-                                    .on_hover_text("Continuous autofocus on the live view");
+                                let at = self
+                                    .focus
+                                    .position
+                                    .map_or(String::new(), |p| format!(" (now at {p})"));
+                                ui.selectable_value(&mut manual, false, "Auto").on_hover_text(
+                                    format!("Continuous autofocus on the live view{at}"),
+                                );
                             }
                             if let Some((lo, hi)) = caps.manual {
                                 ui.selectable_value(&mut manual, true, "Manual")
@@ -332,45 +337,28 @@ impl PageLifterApp {
                                 if r.changed() {
                                     self.send_focus();
                                 }
-                            } else {
-                                let pos = self
-                                    .focus
-                                    .position
-                                    .map_or("—".to_string(), |p| p.to_string());
-                                ui.label(format!("AF at {pos}")).on_hover_text(
-                                    "Lens position chosen by autofocus, as the camera reports it",
-                                );
                             }
                         }
                         let frac = (self.sharpness / self.sharpness_peak).clamp(0.0, 1.0);
-                        ui.label("Sharpness");
                         ui.add(
                     egui::ProgressBar::new(frac)
-                        .desired_width(80.0)
-                        .text(format!("{:.0} %", frac * 100.0)),
+                        .desired_width(122.0)
+                        .text(format!("Sharpness {:.0} %", frac * 100.0)),
                 )
                 .on_hover_text(format!(
                     "Sharpness of the centre of the live view, as a share of the best seen recently \
                          (Laplacian variance {:.0}). Watch it peak while adjusting manual focus.",
                     self.sharpness
                 ));
-                        ui.separator();
-                        ui.label("Exposure: auto");
-                        ui.separator();
                     }
 
-                    // Scan button state.
-                    match &self.button_status {
-                        Some(ButtonEvent::Ready) => {
-                            ui.label(RichText::new("●").color(pal.ok));
-                            ui.label("Scan button");
-                        }
-                        Some(ButtonEvent::Unavailable(m)) => {
-                            ui.label(RichText::new("●").color(pal.busy));
-                            ui.label("Scan button: Space only")
-                                .on_hover_text(m.as_str());
-                        }
-                        _ => {}
+                    // The scan button only when it does not work (it is
+                    // named beside Capture when it does).
+                    if let Some(ButtonEvent::Unavailable(m)) = &self.button_status {
+                        ui.separator();
+                        ui.label(RichText::new("●").color(pal.busy));
+                        ui.label("Scan button: not working")
+                            .on_hover_text(m.as_str());
                     }
                 },
             );

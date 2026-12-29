@@ -407,6 +407,29 @@ correction of every automatic step (visible, not hidden).
       covered); the surface's own colours are never a hand (light wood is
       skin-coloured). The dark-mat path is unchanged (22 shots identical).
       Synthetic: wood, mid-grey ramp, blue cloth found as on the mat.
+- [x] **Shaded paper on pale wood** (2026-12-29, "Nordiska träslag" on pale
+      laminate, 5 real shots): the gutter's shadow and a table's gray bars
+      were as bright as the wood, counted as table, and cut the spread in
+      two; only one page was kept (3 of 3 spreads wrong). The first look now
+      only teaches what paper looks like; pixels are judged by hue (R against
+      B, G against both, as shares of brightness; 48 × 48 × 8 histogram,
+      3 rounds, `paper.rs`), kept only when the result is nearly convex.
+      Lamp streaks under ≈ 16 mm are cut off. All 3 spreads right, the one on
+      bamboo unchanged (within 7 px). When the first look finds next to
+      nothing (a dark cover), the middle of the picture is the lesson and the
+      book a rectangle: ⚑ its cast shadow is still included (≈ 1 cm).
+- [x] **The outline corrected as a draft** (2026-12-29): moves are drawn at
+      once, pages made on **Make the pages**; corners not put are looked for
+      again from those that are (`refind`: the shape whose corners lie within
+      3.5 % of the view of those put).
+- [x] **Where a project is saved** (2026-12-29): the Save menu shows the
+      folder; rename, move, copy, and a folder of choice for new projects.
+      A move across disks removes the original only after every file is
+      copied in full.
+- [x] **A stalled camera starts again** (2026-12-29): with the computer busy
+      every USB transfer could be dropped, and the live view stood still
+      without a word. No frame for 3 s: the stream is opened again, up to 5
+      times. ⚑ Not yet seen to recover on the real camera.
 - [x] **Paper the table's own colour** (2026-12-10; white on white, grey
       on grey). When the paper between the print is a colour common round
       the frame's border and inside its brightness band, the colour test

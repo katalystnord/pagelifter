@@ -70,6 +70,10 @@ pub struct Settings {
     pub voice_mic: Option<String>,
     /// The project open last, reopened at start.
     pub last_project: Option<PathBuf>,
+    /// The folder for new projects (None: the usual one).
+    pub projects_folder: Option<PathBuf>,
+    /// Projects kept in other folders, for Open….
+    pub other_projects: Vec<PathBuf>,
     /// Leave blank pages out of the PDF.
     pub skip_blank: bool,
     /// How the finished pages look.
@@ -103,6 +107,8 @@ impl Default for Settings {
             voice: false,
             voice_mic: None,
             last_project: None,
+            projects_folder: None,
+            other_projects: Vec::new(),
             skip_blank: false,
             look: Default::default(),
             output: Default::default(),

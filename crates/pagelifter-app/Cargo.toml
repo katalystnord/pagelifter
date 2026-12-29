@@ -39,6 +39,10 @@ zune-heic = "0.5.1"
 zune-core = "0.5"
 heifer = { version = "1.3", default-features = false, features = ["heic"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# Page making at a lower priority than the window.
+libc = "0.2"
+
 [target.'cfg(windows)'.dependencies]
 # The command line's text, in the console it was started from.
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }

@@ -17,6 +17,7 @@ pub mod lama;
 pub mod margins;
 pub mod mat;
 pub mod matwatch;
+mod outline_draft;
 mod overlays;
 mod page_view;
 pub mod pagenum;
@@ -24,6 +25,7 @@ mod panels;
 pub mod process;
 mod processing;
 mod project_ops;
+mod project_place;
 pub mod ruler;
 pub mod settings;
 mod settings_ui;
@@ -298,6 +300,7 @@ pub struct PageLifterApp {
     pub grid_photos: bool,
     /// Projects found, listed when Open… is pressed.
     project_list: Vec<pagelifter_core::ProjectEntry>,
+    places: project_place::Places,
     /// Voice capture: on, the listener and what it last said.
     voice_on: bool,
     voice_mic: Option<String>,
@@ -457,6 +460,8 @@ pub struct PageLifterApp {
     /// The outline and spine last drawn on a capture, kept on show (dashed)
     /// while its pages are made again after a correction.
     shape_shown: Option<overlays::ShapeShown>,
+    /// Outlines being corrected by hand, by capture: not made into pages yet.
+    drafts: HashMap<u64, outline_draft::Draft>,
     /// Where the corner or spine end being dragged is now (screen): the
     /// magnifier is drawn over it.
     drag_point: Option<Pos2>,
@@ -605,6 +610,11 @@ impl PageLifterApp {
             notice_bottom: None,
             grid_photos: false,
             project_list: Vec::new(),
+            places: project_place::Places {
+                folder: saved.projects_folder.clone(),
+                elsewhere: saved.other_projects.clone(),
+                ..Default::default()
+            },
             voice_on: saved.voice,
             voice_mic: saved.voice_mic.clone(),
             voice: None,
@@ -657,6 +667,7 @@ impl PageLifterApp {
             spine_on_screen: None,
             spine_grips_on_screen: None,
             shape_shown: None,
+            drafts: HashMap::new(),
             drag_point: None,
             hand_undo: Vec::new(),
             outline_on_screen: Vec::new(),
@@ -751,6 +762,8 @@ impl PageLifterApp {
         }
         self.poll_calibration();
         self.poll_sheet_read();
+        self.poll_drafts();
+        self.poll_moving(ctx);
         self.poll_import(ctx);
         self.poll_mat();
         if let Some((id, stamp, rx)) = &self.flat_detail_rx

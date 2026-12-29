@@ -439,7 +439,7 @@ struct Cached {
     checks: Vec<PageCheck>,
 }
 
-const ENGINE: &str = "pagelift-pages cylinder v5 + supports v3 + cloth step v1 + edge curve v1 + doc-ori + PP-OCRv6 tiny det/small rec + checks v1";
+const ENGINE: &str = "pagelift-pages cylinder v6 + supports v3 + cloth step v1 + edge curve v1 + doc-ori + PP-OCRv6 tiny det/small rec + checks v1";
 
 /// Turn a page only when the classifier is this sure (measured ≈ 0.90–0.93
 /// on real pages; text-free pages fall well below).
@@ -458,12 +458,24 @@ fn preview(img: &RgbImage) -> ColorImage {
     ColorImage::from_rgb([s.width() as usize, s.height() as usize], s.as_raw())
 }
 
+/// Making pages takes every core for seconds: this thread, and those it
+/// starts, give way to the window, the camera and the microphone. (Linux
+/// only: there a priority is a thread's own; elsewhere the system decides.)
+pub(crate) fn in_the_background() {
+    #[cfg(target_os = "linux")]
+    // SAFETY: a plain system call; 0 is the calling thread.
+    unsafe {
+        libc::setpriority(libc::PRIO_PROCESS, 0, 10);
+    }
+}
+
 pub fn spawn_worker(ctx: egui::Context) -> (Sender<ProcJob>, Receiver<ProcEvent>) {
     let (jtx, jrx) = crossbeam_channel::unbounded::<ProcJob>();
     let (etx, erx) = crossbeam_channel::unbounded();
     std::thread::Builder::new()
         .name("process".into())
         .spawn(move || {
+            in_the_background();
             let mut reader: Option<Result<Reader, String>> = None;
             let mut dewarp: Option<Result<Dewarp, String>> = None;
             let mut fingers: Option<Result<Fingers, String>> = None;

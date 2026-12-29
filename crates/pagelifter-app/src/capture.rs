@@ -77,7 +77,7 @@ impl PageLifterApp {
 
     /// The one Capture action — every trigger lands here.
     pub fn trigger(&mut self, trigger: Trigger) {
-        if self.pending.is_some() {
+        if self.pending.is_some() || self.moving_project() {
             return; // debounce: one still at a time
         }
         if !self.streaming() {
@@ -213,7 +213,7 @@ impl PageLifterApp {
 
     pub(crate) fn ensure_project(&mut self) -> anyhow::Result<&mut Project> {
         if self.project.is_none() {
-            let mut p = Project::create(&self.config.projects_root, &self.title, self.profile)?;
+            let mut p = Project::create(&self.projects_folder(), &self.title, self.profile)?;
             if self.new_split != Split::Auto {
                 p.file.split = self.new_split;
                 p.save()?;

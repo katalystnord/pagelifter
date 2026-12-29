@@ -81,6 +81,8 @@ impl PageLifterApp {
             voice: self.voice_on,
             voice_mic: self.voice_mic.clone(),
             last_project: self.project.as_ref().map(|p| p.dir.clone()),
+            projects_folder: self.places.folder.clone(),
+            other_projects: self.places.elsewhere.clone(),
         }
     }
 
