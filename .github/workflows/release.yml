@@ -1,6 +1,6 @@
 # Builds PageLifter for Linux (AppImage, .deb), macOS (.dmg, Apple silicon)
-# and Windows (.zip) on every tag v*, and attaches them to that tag's
-# release. Run it by hand (Actions → Release → Run workflow) to try the
+# and Windows (.zip) on every tag v*. Each platform attaches its files to that
+# tag's release as soon as its own build has passed. Run it by hand (Actions → Release → Run workflow) to try the
 # builds without a release: the files are then kept as workflow artifacts.
 name: Release
 
@@ -85,19 +85,12 @@ jobs:
             dist/*.zip
           if-no-files-found: error
 
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
+      # Each platform by itself: none waits for a machine another one lacks.
+      # A build that failed or was cancelled is run again with Actions →
+      # its run → Re-run failed jobs, and then attaches its own files.
       - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "PageLifter $GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" dist/* --clobber
+        run: packaging/publish-release.sh "$GITHUB_REF_NAME"
