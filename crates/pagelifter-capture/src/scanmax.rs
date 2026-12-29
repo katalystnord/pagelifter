@@ -44,6 +44,30 @@ const NPKT: usize = 32;
 const FRAME_MAX: usize = 34 << 20; // still max frame size is 31.85 MB
 const TIMEOUT: Duration = Duration::from_secs(2);
 const STILL_TIMEOUT: Duration = Duration::from_secs(6);
+/// No live frame for this long (and no still under way): the stream has
+/// stalled and is started again.
+const STALL: Duration = Duration::from_secs(3);
+/// Restarts in a row without a single frame before giving up.
+const MAX_RESTARTS: u32 = 5;
+
+/// The stream stopped delivering frames though the camera is still there.
+#[derive(Debug)]
+struct Stalled;
+
+impl std::fmt::Display for Stalled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the camera stopped sending pictures")
+    }
+}
+
+impl std::error::Error for Stalled {}
+
+/// Whether the live view has stalled: every transfer is gone, or no frame
+/// has come for [`STALL`]. While a still is under way the camera may pause
+/// the live view.
+fn stalled(in_flight: usize, since_frame: Duration, still_pending: bool) -> bool {
+    !still_pending && (in_flight == 0 || since_frame > STALL)
+}
 
 /// Whether a ScanMax is on the USB bus.
 pub(crate) fn present() -> bool {
@@ -61,19 +85,39 @@ pub(crate) fn run(
     previews: Sender<Frame>,
     initial_focus: FocusMode,
 ) {
-    let _ = events.send(Event::Status(CameraStatus::Connecting));
-    match Session::open(events.clone(), previews) {
-        Ok(mut s) => {
-            if let Err(e) = s.stream(&commands, initial_focus) {
-                let _ = events.send(Event::Status(CameraStatus::Failed(e.to_string())));
-            } else {
-                let _ = events.send(Event::Status(CameraStatus::Stopped));
+    let mut focus = initial_focus;
+    let mut restarts = 0;
+    loop {
+        let _ = events.send(Event::Status(CameraStatus::Connecting));
+        let end = match Session::open(events.clone(), previews.clone()) {
+            Ok(mut s) => {
+                let r = s.stream(&commands, &mut focus);
+                if s.asm.preview_count > 0 {
+                    restarts = 0; // it worked for a while: a new stall
+                }
+                s.close();
+                r
             }
-            s.close();
-        }
-        Err(e) => {
+            Err(e) => Err(e),
+        };
+        let e = match end {
+            Ok(()) => {
+                let _ = events.send(Event::Status(CameraStatus::Stopped));
+                return;
+            }
+            Err(e) => e,
+        };
+        // ⚑ A stalled stream (2026-12-29: on a busy computer every USB
+        // transfer was dropped, and the live view stood still for good with
+        // no word of it) is opened again; other failures are reported, also
+        // when they come while opening it again.
+        if !e.is::<Stalled>() || restarts >= MAX_RESTARTS {
             let _ = events.send(Event::Status(CameraStatus::Failed(e.to_string())));
+            return;
         }
+        restarts += 1;
+        log::warn!("{e}; starting the stream again ({restarts})");
+        std::thread::sleep(Duration::from_millis(300));
     }
 }
 
@@ -278,7 +322,7 @@ impl Session {
     fn stream(
         &mut self,
         commands: &Receiver<Command>,
-        initial_focus: FocusMode,
+        focus_mode: &mut FocusMode,
     ) -> anyhow::Result<()> {
         // Video probe/commit (UVC 1.0, 26 bytes).
         let mut probe = [0u8; 26];
@@ -310,7 +354,7 @@ impl Session {
             self.asm.pkt_size
         );
 
-        self.apply_focus(initial_focus);
+        self.apply_focus(*focus_mode);
         let mut focus = self.read_focus();
         let _ = self.events.send(Event::Focus(focus));
 
@@ -319,6 +363,7 @@ impl Session {
         let mut last_focus_poll = Instant::now();
         let mut still_pending: Option<Instant> = None;
         let mut reported_streaming = false;
+        let mut last_frame = (self.asm.preview_count, Instant::now());
 
         loop {
             self.ctx.handle_events(Some(Duration::from_millis(20)))?;
@@ -327,6 +372,17 @@ impl Session {
             }
             if self.asm.stopping && self.asm.in_flight == 0 {
                 anyhow::bail!("video stream stopped");
+            }
+
+            if self.asm.preview_count != last_frame.0 || still_pending.is_some() {
+                last_frame = (self.asm.preview_count, Instant::now());
+            }
+            if stalled(
+                self.asm.in_flight,
+                last_frame.1.elapsed(),
+                still_pending.is_some(),
+            ) {
+                return Err(Stalled.into());
             }
 
             // Still arrived?
@@ -368,6 +424,7 @@ impl Session {
                         still_pending = Some(Instant::now());
                     }
                     Command::SetFocus(m) => {
+                        *focus_mode = m; // kept when the stream is restarted
                         self.apply_focus(m);
                         focus = self.read_focus();
                         let _ = self.events.send(Event::Focus(focus));
@@ -510,5 +567,19 @@ impl Session {
             let _ = self.h.release_interface(IF_VC);
             self.claimed = false;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_stalled_stream_is_noticed() {
+        let ms = Duration::from_millis;
+        assert!(!stalled(NXFER, ms(50), false), "running");
+        assert!(stalled(0, ms(50), false), "every transfer dropped");
+        assert!(stalled(NXFER, ms(3500), false), "transfers, but no frames");
+        assert!(!stalled(NXFER, ms(3500), true), "a still pauses the view");
     }
 }
