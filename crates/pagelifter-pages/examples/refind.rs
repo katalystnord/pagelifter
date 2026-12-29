@@ -19,7 +19,7 @@ fn main() -> anyhow::Result<()> {
     let put = std::array::from_fn(|k| k == i);
     let t = std::time::Instant::now();
     let layout = pagelifter_pages::Layout::Spread;
-    let r = pagelifter_pages::refind(&img, layout, cal.as_ref().map(|c| &c.rectify), q, put);
+    let r = pagelifter_pages::refind(&img, layout, cal.as_ref().map(|c| &c.rectify), q, put, None);
     println!("{:.2?}: {r:?}", t.elapsed());
     Ok(())
 }

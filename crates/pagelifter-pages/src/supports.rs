@@ -76,10 +76,35 @@ impl Holder {
             3.0 * self.area_mm2.sqrt()
         }
     }
+    /// How much of a patch (its pixels) has the holder's most vivid color.
+    ///
+    /// ⚑ A holder's shaded side is a color of its own to it, and an orange
+    /// one's is plain brown: photos of wood in a book had that color and a
+    /// holder's size, and were painted out (2026-12-29, in 0.8.0 and 0.9.0).
+    /// A real holder shows its bright side as well.
+    fn shows(&self, px: impl Iterator<Item = [f32; 3]>) -> f32 {
+        let chroma = |m: &Model| (m.mean[1] - 128.0).hypot(m.mean[2] - 128.0);
+        let Some(best) = self.models().max_by(|a, b| chroma(a).total_cmp(&chroma(b))) else {
+            return 0.0;
+        };
+        let (mut n, mut of) = (0f32, 0f32);
+        for p in px {
+            of += 1.0;
+            // By its hue and strength; how bright it is depends on the lamp.
+            let z = (1..3).map(|k| ((p[k] - best.mean[k]) / best.sd[k]).powi(2));
+            n += (z.sum::<f32>() < 9.0) as u8 as f32;
+        }
+        n / of.max(1.0)
+    }
+
     fn models(&self) -> impl Iterator<Item = Model> + '_ {
         self.colours.iter().map(|&(mean, sd)| Model { mean, sd })
     }
 }
+
+/// A patch on the page is a taught holder when at least this much of it has
+/// the holder's most vivid color.
+const VIVID_LEAST: f32 = 0.05;
 
 /// A colour clearly not grey: skin, coloured cots, coloured clips. Only
 /// these are looked for on the page — grey and black look like ink.
@@ -507,7 +532,15 @@ pub(crate) fn find(
         for (id, &n) in hsizes.iter().enumerate().skip(1) {
             let b = boxes[id];
             let long_mm = (b[2] - b[0]).max(b[3] - b[1]) as f32 / px_per_mm;
-            if (n as f32) >= lo && (n as f32) <= hi && long_mm <= reach {
+            let fits = (n as f32) >= lo && (n as f32) <= hi && long_mm <= reach;
+            let px = || (0..w * h).filter(|&i| hlab[i] == id as u32).map(col);
+            let is = fits.then(|| holders.iter().map(|hd| hd.shows(px())).fold(0.0, f32::max));
+            if let Some(v) = is
+                && std::env::var_os("PAGELIFTER_DEBUG_SUPPORTS").is_some()
+            {
+                eprintln!("taught colors at {},{}: {n} px, vivid {v:.2}", b[0], b[1]);
+            }
+            if is.is_some_and(|v| v >= VIVID_LEAST) {
                 for (i, &l) in hlab.iter().enumerate() {
                     if l == id as u32 {
                         sup[i] = 1;

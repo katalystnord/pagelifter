@@ -261,7 +261,17 @@ pub fn detect_corrected(
     spine_at: Option<SpineEdit>,
     outline: Option<&OutlineEdit>,
 ) -> Result<Spread> {
-    detect_full(img, layout, rect, holders, spine_at, outline, None, &[])
+    detect_full(
+        img,
+        layout,
+        rect,
+        holders,
+        spine_at,
+        outline,
+        None,
+        &[],
+        None,
+    )
 }
 
 /// The capture at detection size, rectified by `rect`, and which of its
@@ -328,6 +338,7 @@ pub fn refind(
     rect: Option<&Rectify>,
     corners: [[f32; 2]; 4],
     put: [bool; 4],
+    locate: Option<Locate>,
 ) -> Option<Refound> {
     let k = shrink(img.width()) as f32;
     let (rgb, outside) = detection_image(img, rect);
@@ -338,14 +349,20 @@ pub fn refind(
         rect.map_or(q, |r| r.to_raw(q))
     };
     let now = corners.map(det);
-    let first = match not_surface(&rgb, &outside) {
-        Some(f) => f.book,
-        None => {
-            let g = image::DynamicImage::ImageRgb8(rgb.clone()).to_luma8();
-            largest_component(&g, mat_threshold(&g))
-        }
-    };
-    let shapes = [Some(first), paper::from_outline(&rgb, &outside, &now)];
+    let small = image::DynamicImage::ImageRgb8(rgb.clone()).to_luma8();
+    let first = first_look(&rgb, &small, &outside);
+    let model = (!paper::page_shaped(&first.book, w, h))
+        .then(|| locate.and_then(|l| l()))
+        .flatten()
+        .and_then(|m| {
+            let at = on_detection(&m, img.width(), img.height(), rect);
+            located(&first, &first.book, &rgb, &outside, &at)
+        });
+    let shapes = [
+        Some(first.book),
+        model.map(|f| f.book),
+        paper::from_outline(&rgb, &outside, &now),
+    ];
     let (miss, best, book) = shapes
         .into_iter()
         .flatten()
@@ -411,12 +428,39 @@ fn corners_of(m: &[u8], w: u32, h: u32) -> Option<[[f32; 2]; 4]> {
     Some(best.map(|b| b.1))
 }
 
+/// Where the book is, asked for only when color and brightness leave it in
+/// doubt (it costs seconds): a mask (white = book) over the capture, at any
+/// scale of it, e.g. from pagelifter-ai's `find_book`. It need not be exact:
+/// the page's edge is still traced here.
+pub type Locate<'a> = &'a mut dyn FnMut() -> Option<GrayImage>;
+
+/// A mask over the capture (any scale of it) on the detection image.
+fn on_detection(m: &GrayImage, fw: u32, fh: u32, rect: Option<&Rectify>) -> Vec<u8> {
+    let (mw, mh) = (m.width() as f32, m.height() as f32);
+    let k = shrink(fw) as f32;
+    let (sx, sy) = (mw / fw as f32, mh / fh as f32);
+    (0..h_det(fw, fh))
+        .flat_map(|y| (0..w_det(fw)).map(move |x| (x, y)))
+        .map(|(x, y)| {
+            let full = [(x as f32 + 0.5) * k, (y as f32 + 0.5) * k];
+            let q = rect.map_or(full, |r| r.to_raw(full));
+            let (px, py) = ((q[0] * sx) as i64, (q[1] * sy) as i64);
+            (px >= 0
+                && py >= 0
+                && (px as f32) < mw
+                && (py as f32) < mh
+                && m.get_pixel(px as u32, py as u32)[0] > 127) as u8
+        })
+        .collect()
+}
+
 /// [`detect_corrected`], with the fingers already known: `fingers` is a
 /// mask (white = finger or hand) over the capture, at any scale of it,
 /// e.g. from pagelifter-ai's finger removal. It replaces the fingers this
 /// crate would find by their colour; the edges are bridged under it.
 /// `text`: the text lines found on the capture (raw pixels), for the page
 /// model; only written to the edge dump (`PAGELIFTER_DEBUG_EDGES`) so far.
+/// `locate`: see [`Locate`].
 #[allow(clippy::too_many_arguments)]
 pub fn detect_full(
     img: &RgbImage,
@@ -427,6 +471,7 @@ pub fn detect_full(
     outline: Option<&OutlineEdit>,
     fingers: Option<&GrayImage>,
     text: &[Vec<[f32; 2]>],
+    locate: Option<Locate>,
 ) -> Result<Spread> {
     if layout == Layout::Facing {
         let mut s = detect_full(
@@ -438,6 +483,7 @@ pub fn detect_full(
             outline,
             fingers,
             text,
+            locate,
         )?;
         if s.pages.len() == 2 {
             let k = turned_away(&s.pages);
@@ -455,17 +501,10 @@ pub fn detect_full(
     // dark photos printed to the page edge (2026-12-04 magazine: grass along
     // the right page's top) fell under Otsu's threshold and the edge was
     // traced at the start of the text instead.
-    let (found_mask, surface, cover) = match not_surface(&rgb, &outside) {
-        Some(f) => (f.book, Some(f.surface), f.cover),
-        None => (
-            largest_component(&small, mat_threshold(&small)),
-            None,
-            false,
-        ),
-    };
+    let first = first_look(&rgb, &small, &outside);
     // An outline put whole says where the book is: what is paper is learned
     // from inside it, should the first look have missed part of the book.
-    let mut found_mask = found_mask;
+    let mut first = first;
     if let Some(q) =
         outline.and_then(|e| Some([e.corners[0]?, e.corners[1]?, e.corners[2]?, e.corners[3]?]))
         && let Some(m) = paper::from_outline(
@@ -474,9 +513,10 @@ pub fn detect_full(
             &q.map(|p| rect.map_or(p, |r| r.from_raw(p)).map(|v| v / sh as f32)),
         )
     {
-        for (a, b) in found_mask.iter_mut().zip(&m) {
+        for (a, b) in first.book.iter_mut().zip(&m) {
             *a |= b;
         }
+        first.sure = true;
     }
     // Fingers holding the book: found first, so that no edge is traced
     // along a finger.
@@ -484,43 +524,48 @@ pub fn detect_full(
     let det_px_per_mm = rect.map_or(uncalibrated_ppi(fw), |r| r.ppi) / 25.4 / sh as f32;
     // Fingers found by a model (pagelifter-ai's finger removal), in
     // capture pixels at any scale: they replace the fingers found here.
-    let known: Option<Vec<u8>> = fingers.map(|m| {
-        let (mw, mh) = (m.width() as f32, m.height() as f32);
-        let k = sh as f32;
-        let (sx, sy) = (mw / fw as f32, mh / fh as f32);
-        (0..h_det(fw, fh))
-            .flat_map(|y| (0..w_det(fw)).map(move |x| (x, y)))
-            .map(|(x, y)| {
-                let full = [(x as f32 + 0.5) * k, (y as f32 + 0.5) * k];
-                let q = rect.map_or(full, |r| r.to_raw(full));
-                let (px, py) = ((q[0] * sx) as i64, (q[1] * sy) as i64);
-                (px >= 0
-                    && py >= 0
-                    && (px as f32) < mw
-                    && (py as f32) < mh
-                    && m.get_pixel(px as u32, py as u32)[0] > 127) as u8
-            })
-            .collect()
-    });
-    let known = known.or_else(|| cover.then(|| vec![0; (w * h) as usize]));
-    let found = supports::find(
-        &rgb,
-        &found_mask,
-        &outside,
-        holders,
-        det_px_per_mm,
-        known.as_deref(),
-        surface.as_deref(),
-    );
-    let rest: Vec<u8> = found_mask
-        .iter()
-        .zip(&found.mask)
-        .map(|(&m, &s)| m & (1 - s))
-        .collect();
-    // The paper is what is left — its largest piece, not any fringe.
-    let (lab, sizes) = supports::components(&rest, w as usize, h as usize);
-    let big = (1..sizes.len()).max_by_key(|&i| sizes[i]).unwrap_or(0) as u32;
-    let mask: Vec<u8> = lab.iter().map(|&l| (l == big && big != 0) as u8).collect();
+    let known: Option<Vec<u8>> = fingers.map(|m| on_detection(m, fw, fh, rect));
+    let none = vec![0; (w * h) as usize];
+    let paper_of = |f: &OnSurface| {
+        let found = supports::find(
+            &rgb,
+            &f.book,
+            &outside,
+            holders,
+            det_px_per_mm,
+            known.as_deref().or(f.cover.then_some(&none[..])),
+            f.surface.as_deref(),
+        );
+        let rest: Vec<u8> = f
+            .book
+            .iter()
+            .zip(&found.mask)
+            .map(|(&m, &s)| m & (1 - s))
+            .collect();
+        // The paper is what is left: its largest piece, not any fringe.
+        let (lab, sizes) = supports::components(&rest, w as usize, h as usize);
+        let big = (1..sizes.len()).max_by_key(|&i| sizes[i]).unwrap_or(0) as u32;
+        let mask: Vec<u8> = lab.iter().map(|&l| (l == big && big != 0) as u8).collect();
+        (found, mask)
+    };
+    let (mut found, mut mask) = paper_of(&first);
+    // In doubt, a model is asked where the book is, and overrules this only
+    // where the two disagree: hands holding the book also leave a doubt, and
+    // they are dealt with above.
+    if !first.sure
+        && let Some(m) = locate.and_then(|l| l())
+        && let Some(f) = located(
+            &first,
+            &mask,
+            &rgb,
+            &outside,
+            &on_detection(&m, fw, fh, rect),
+        )
+    {
+        (found, mask) = paper_of(&f);
+        first = f;
+    }
+    let cover = first.cover;
     // A cloth cover showing beyond the pages is bright like paper but
     // strongly coloured: peeled off, or the edge would be traced along it
     // and the text sheared where it steps out (2026-12-06, yellow cover).
@@ -1112,14 +1157,16 @@ fn mat_threshold(g: &GrayImage) -> u8 {
     thr.min(otsu(g))
 }
 
-/// A book found on a light surface.
+/// A book found on the table or mat.
 struct OnSurface {
     book: Vec<u8>,
-    /// The surface's own pixels.
-    surface: Vec<u8>,
+    /// The surface's own pixels (None: a dark mat, darker than any paper).
+    surface: Option<Vec<u8>>,
     /// A closed book or the like, not white paper: of any color, so what
     /// is skin-colored or strongly colored on it is no hand and no cloth.
     cover: bool,
+    /// Told apart from the surface beyond doubt; else [`Locate`] is asked.
+    sure: bool,
 }
 
 /// Median brightness of the frame's border above which the book lies on
@@ -1210,16 +1257,18 @@ fn not_surface(rgb: &RgbImage, outside: &[u8]) -> Option<OnSurface> {
             && let Some(p) = paper::from_middle(rgb, outside)
         {
             return Some(OnSurface {
-                surface: not_in(&surface, &p),
+                surface: Some(not_in(&surface, &p)),
                 book: p,
                 cover: true,
+                sure: false,
             });
         }
         let surface = e.iter().map(|&v| 1 - v).collect();
         return Some(OnSurface {
             book: e,
-            surface,
+            surface: Some(surface),
             cover: false,
+            sure: false,
         });
     }
     // What was found is part of the book, not always all of it. (It is kept:
@@ -1230,11 +1279,13 @@ fn not_surface(rgb: &RgbImage, outside: &[u8]) -> Option<OnSurface> {
         && let Some(p) = paper::from_middle(rgb, outside)
     {
         return Some(OnSurface {
-            surface: not_in(&surface, &p),
+            surface: Some(not_in(&surface, &p)),
             book: p,
             cover: true,
+            sure: false,
         });
     }
+    let sure = whole.is_some();
     if let Some(p) = whole {
         for (a, b) in m.iter_mut().zip(&p) {
             *a |= b;
@@ -1243,8 +1294,80 @@ fn not_surface(rgb: &RgbImage, outside: &[u8]) -> Option<OnSurface> {
     let surface = not_in(&surface, &m);
     Some(OnSurface {
         book: m,
-        surface,
+        surface: Some(surface),
         cover: false,
+        sure,
+    })
+}
+
+/// Two masks of the book agree from this overlap (shared ÷ joined area).
+const MODEL_AGREES: f32 = 0.85;
+
+/// The book as color and brightness tell it.
+fn first_look(rgb: &RgbImage, small: &GrayImage, outside: &[u8]) -> OnSurface {
+    if let Some(f) = not_surface(rgb, outside) {
+        return f;
+    }
+    // On a dark surface paper is what is brighter. In doubt when that does
+    // not have the shape of a page: a reflection beside it, or a hand.
+    let book = largest_component(small, mat_threshold(small));
+    OnSurface {
+        sure: paper::page_shaped(&book, rgb.width() as usize, rgb.height() as usize),
+        surface: colored(rgb, outside).then(|| {
+            let not = book.iter().zip(outside);
+            not.map(|(&b, &o)| (b == 0 && o == 0) as u8).collect()
+        }),
+        book,
+        cover: false,
+    }
+}
+
+/// Whether a dark surface has a color of its own (wood, cloth), not black
+/// or gray like a mat. ⚑ Known to be the surface's, or the page's blurred
+/// edge, half paper and half wood, is taken for fingers all round the book
+/// (2026-12-29: "12 fingers" and, on a synthetic picture, no page at all).
+fn colored(rgb: &RgbImage, outside: &[u8]) -> bool {
+    let (w, h) = rgb.dimensions();
+    let (bx, by) = ((w * 3 / 100).max(1), (h * 3 / 100).max(1));
+    let mut c: Vec<u8> = rgb
+        .enumerate_pixels()
+        .zip(outside)
+        .filter(|((x, y, _), o)| **o == 0 && (*x < bx || *y < by || *x >= w - bx || *y >= h - by))
+        .map(|((_, _, p), _)| p.0.iter().max().unwrap() - p.0.iter().min().unwrap())
+        .collect();
+    c.sort_unstable();
+    c.get(c.len() / 2).is_some_and(|&v| v > 20)
+}
+
+/// The first look `f`, which ended with the paper `mask`, put right by where
+/// a model sees the book (`at`). None when there is nothing to put right:
+/// they agree, or the model's answer is no book.
+///
+/// ⚑ 2026-12-29: a lamp's reflection on a wooden table, white like paper and
+/// touching the book, was taken for the page (6 of 6 shots).
+fn located(
+    f: &OnSurface,
+    mask: &[u8],
+    rgb: &RgbImage,
+    outside: &[u8],
+    at: &[u8],
+) -> Option<OnSurface> {
+    if !f.cover && paper::overlap(mask, at) > MODEL_AGREES {
+        return None;
+    }
+    let book = paper::located(rgb, outside, &f.book, at, f.cover)?;
+    // What lies outside the book now is the surface, whatever its color.
+    let surface = (0..book.len())
+        .map(|i| {
+            let own = f.surface.as_ref().is_some_and(|s| s[i] != 0);
+            (book[i] == 0 && outside[i] == 0 && (own || at[i] == 0)) as u8
+        })
+        .collect();
+    Some(OnSurface {
+        book,
+        surface: Some(surface),
+        cover: f.cover,
+        sure: true,
     })
 }
 
@@ -2925,6 +3048,67 @@ mod tests {
         }
     }
 
+    /// ⚑ 2026-12-29: a lamp's reflection on dark wood, white like paper and
+    /// touching the book, was taken for the page. A model's rough mask of
+    /// the book puts it right; it is asked only when in doubt.
+    #[test]
+    fn a_reflection_beside_the_book_is_not_paper() {
+        let shot = |glare: bool| {
+            RgbImage::from_fn(4000, 3000, |x, y| {
+                let (xf, yf) = (x as f32, y as f32);
+                if (1000..3000).contains(&x) && (900..2300).contains(&y) {
+                    let v = 205.0 - 60.0 * (1.0 - (xf - 2000.0).abs() / 100.0).max(0.0);
+                    return image::Rgb([v as u8; 3]);
+                }
+                let g = 12.0 * (xf / 90.0 + 2.0 * (yf / 500.0).sin()).sin();
+                let far = ((xf - 1100.0) / 900.0).hypot((yf - 300.0) / 900.0);
+                let l = if glare {
+                    130.0 * (1.6 - far).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                image::Rgb(
+                    [85.0 + g + l * 0.93, 62.0 + g + l * 1.07, 38.0 + g + l * 1.2].map(|v| v as u8),
+                )
+            })
+        };
+        // As rough as a model's: a quarter of the size, 12 px out.
+        let mask = GrayImage::from_fn(1000, 750, |x, y| {
+            image::Luma([((253..747).contains(&x) && (228..572).contains(&y)) as u8 * 255])
+        });
+        let find = |img: &RgbImage, asked: &mut u32| {
+            let mut locate = || {
+                *asked += 1;
+                Some(mask.clone())
+            };
+            let l = Some(&mut locate as Locate);
+            detect_full(img, Layout::Auto, None, &[], None, None, None, &[], l).unwrap()
+        };
+        let right = |s: &Spread| {
+            s.pages.len() == 2
+                && s.supports.is_empty()
+                && [
+                    (s.pages[0].top[0], [1000.0, 900.0]),
+                    (s.pages[0].bottom[0], [1000.0, 2300.0]),
+                    (*s.pages[1].top.last().unwrap(), [3000.0, 900.0]),
+                    (*s.pages[1].bottom.last().unwrap(), [3000.0, 2300.0]),
+                ]
+                .iter()
+                .all(|(a, b)| (a[0] - b[0]).hypot(a[1] - b[1]) < 45.0)
+        };
+        let mut asked = 0;
+        let lit = shot(true);
+        assert!(
+            !detect(&lit, Layout::Auto, None).is_ok_and(|s| right(&s)),
+            "no doubt to test"
+        );
+        assert!(right(&find(&lit, &mut asked)));
+        assert_eq!(asked, 1);
+        // A clear case costs nothing.
+        assert!(right(&find(&shot(false), &mut asked)));
+        assert_eq!(asked, 1);
+    }
+
     /// One corner put by hand on the book: the other three are found from
     /// it. Put where no book has a corner: nothing is made up.
     #[test]
@@ -2947,7 +3131,7 @@ mod tests {
         // then dragged to where it belongs.
         let mut now = [want[0], want[1], [1900.0, 2350.0], want[3]];
         let put = [false, true, false, false];
-        let f = refind(&img, Layout::Spread, None, now, put).expect("the book");
+        let f = refind(&img, Layout::Spread, None, now, put, None).expect("the book");
         assert_eq!(f.corners[1], want[1], "the corner put stays");
         for (g, w) in f.corners.iter().zip(want) {
             assert!((g[0] - w[0]).hypot(g[1] - w[1]) < 45.0, "{:?}", f.corners);
@@ -2955,7 +3139,7 @@ mod tests {
         let spine = f.spine.expect("the spine");
         assert!((spine[0][0] - 2000.0).abs() < 60.0, "{spine:?}");
         now[1] = [2600.0, 1100.0];
-        assert_eq!(refind(&img, Layout::Spread, None, now, put), None);
+        assert_eq!(refind(&img, Layout::Spread, None, now, put, None), None);
     }
 
     #[test]
@@ -3653,6 +3837,7 @@ mod tests {
             None,
             Some(&known),
             &[],
+            None,
         )
         .unwrap();
         assert_eq!(s.supports.len(), 1);
@@ -3671,6 +3856,7 @@ mod tests {
             None,
             Some(&none),
             &[],
+            None,
         )
         .unwrap();
         assert!(s.supports.is_empty());
@@ -3711,6 +3897,44 @@ mod holder_tests {
             );
         }
         img
+    }
+
+    /// ⚑ 2026-12-29: photos of wood in a book were painted out, being the
+    /// brown of a taught orange holder's shaded side.
+    #[test]
+    fn a_brown_photo_is_no_orange_holder() {
+        let mat = image::Rgb([28, 28, 30]);
+        let (orange, shade) = (image::Rgb([235, 120, 20]), image::Rgb([92, 48, 18]));
+        // A holder of 200 x 160 px, a quarter of it lit.
+        let holder =
+            |x: u32, y: u32| (x < 200 && y < 160).then_some(if x < 50 { orange } else { shade });
+        let empty = RgbImage::from_pixel(3200, 2400, mat);
+        let shot = RgbImage::from_fn(3200, 2400, |x, y| {
+            let at = x.checked_sub(400).zip(y.checked_sub(400));
+            at.and_then(|(x, y)| holder(x, y)).unwrap_or(mat)
+        });
+        let det = uncalibrated_ppi(3200) / 25.4 / shrink(3200) as f32;
+        let holders = teach(&detection_size(&shot), &detection_size(&empty), det);
+        assert_eq!(holders.len(), 1);
+        let page = |photo: bool| {
+            RgbImage::from_fn(3200, 2400, |x, y| {
+                if !(600..2600).contains(&x) || !(300..2100).contains(&y) {
+                    return mat;
+                }
+                let at = x.checked_sub(1500).zip(y.checked_sub(1100));
+                match at.and_then(|(x, y)| holder(x, y)) {
+                    Some(_) if photo => shade,
+                    Some(c) => c,
+                    None => image::Rgb([228, 226, 220]),
+                }
+            })
+        };
+        let found = |photo| {
+            let s = detect_with(&page(photo), Layout::Single, None, &holders).unwrap();
+            s.supports.len()
+        };
+        assert_eq!(found(false), 1, "the holder");
+        assert_eq!(found(true), 0, "a photo");
     }
 
     /// A yellow finger cot taught on the empty mat is found lying wholly

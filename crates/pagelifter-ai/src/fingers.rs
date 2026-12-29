@@ -90,6 +90,9 @@ pub fn fingers_id(dir: &Path) -> &'static str {
 const S: u32 = 4;
 const SAM_IN: u32 = 1024;
 const SAM_LOW: usize = 256;
+/// SAM's own score for a book to be believed (right ones on real shots:
+/// 0.87 to 0.98).
+const BOOK_SURE: f32 = 0.7;
 const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 const STD: [f32; 3] = [0.229, 0.224, 0.225];
 
@@ -154,6 +157,35 @@ impl Fingers {
             },
             _env: env,
         })
+    }
+
+    /// Where the book (or sheet, or cover) in the middle of the capture is:
+    /// white on a mask of the capture, at a quarter of its size. None when
+    /// nothing there has the shape of one.
+    ///
+    /// ⚑ 2026-12-29: 11 of 11 real shots on two wooden tables, 6 of them
+    /// with the lamp's reflection running into the page, right with the
+    /// four points round the middle; one point alone often gave one page.
+    pub fn find_book(&mut self, img: &RgbImage) -> Result<Option<GrayImage>> {
+        let (w, h) = img.dimensions();
+        let emb = self.encode(img)?;
+        let at = |x: f32, y: f32| [w as f32 * x, h as f32 * y];
+        let round = [at(0.35, 0.5), at(0.65, 0.5), at(0.5, 0.35), at(0.5, 0.65)];
+        // One point for a sheet too small for the four.
+        for points in [&round[..], &[at(0.5, 0.5)]] {
+            let ones = vec![1; points.len()];
+            let props = self.scored(&emb, w, h, points, &ones, None)?;
+            let sure = props.iter().filter(|(score, _)| *score > BOOK_SURE);
+            if let Some(m) = sure.filter_map(|(_, m)| one_piece(m)).next() {
+                let m: Vec<f32> = m.iter().map(|&v| if v { 1.0 } else { -1.0 }).collect();
+                let (mw, mh) = (w / S, h / S);
+                let m = upscale(&m, mw as usize, mh as usize);
+                return Ok(Some(GrayImage::from_fn(mw, mh, |x, y| {
+                    Luma([m[(y * mw + x) as usize] as u8 * 255])
+                })));
+            }
+        }
+        Ok(None)
     }
 
     /// Finds the cots and the hands wearing them and paints them out over
@@ -313,6 +345,20 @@ impl Fingers {
         labels: &[i64],
         bbox: Option<[f32; 4]>,
     ) -> Result<Vec<Vec<f32>>> {
+        let v = self.scored(emb, w, h, points, labels, bbox)?;
+        Ok(v.into_iter().map(|(_, m)| m).collect())
+    }
+
+    /// [`Fingers::decode`], each with how good SAM thinks it is (0 to 1).
+    fn scored(
+        &mut self,
+        emb: &[(Vec<i64>, Vec<f32>)],
+        w: u32,
+        h: u32,
+        points: &[[f32; 2]],
+        labels: &[i64],
+        bbox: Option<[f32; 4]>,
+    ) -> Result<Vec<(f32, Vec<f32>)>> {
         let (sx, sy) = (SAM_IN as f32 / w as f32, SAM_IN as f32 / h as f32);
         let pts: Vec<f32> = points.iter().flat_map(|p| [p[0] * sx, p[1] * sy]).collect();
         let boxes: Vec<f32> = bbox
@@ -346,7 +392,7 @@ impl Fingers {
         order.sort_by(|&a, &b| iou[b].total_cmp(&iou[a]));
         Ok(order
             .into_iter()
-            .map(|k| m[k * side..(k + 1) * side].to_vec())
+            .map(|k| (iou[k], m[k * side..(k + 1) * side].to_vec()))
             .collect())
     }
 
@@ -964,6 +1010,30 @@ fn bright_centre(img: &RgbImage) -> [f32; 2] {
     [sx / n * 16.0, sy / n * 16.0]
 }
 
+/// The largest piece of SAM's 256² logits with its holes filled, if it
+/// could be a book: a fair share of the picture, and not the table round it.
+fn one_piece(logit: &[f32]) -> Option<Vec<bool>> {
+    let n = SAM_LOW;
+    let m: Vec<bool> = logit.iter().map(|&v| v > 0.0).collect();
+    let m = erode(&dilate(&m, n, n, 2), n, n, 2);
+    let (lab, sizes) = components(&m, n, n);
+    let k = (1..sizes.len()).max_by_key(|&i| sizes[i])? as u32;
+    // Holes: what is not reached from the border.
+    let not: Vec<bool> = lab.iter().map(|&l| l != k).collect();
+    let (out, _) = components(&not, n, n);
+    let border = |i: usize| i < n || i >= n * (n - 1) || i.is_multiple_of(n) || i % n == n - 1;
+    let open: std::collections::HashSet<u32> = (0..n * n)
+        .filter(|&i| border(i) && not[i])
+        .map(|i| out[i])
+        .collect();
+    let m: Vec<bool> = (0..n * n)
+        .map(|i| !not[i] || !open.contains(&out[i]))
+        .collect();
+    let area = m.iter().filter(|&&v| v).count();
+    let edge = (0..n * n).filter(|&i| border(i) && m[i]).count();
+    (area * 20 > n * n && area * 20 < n * n * 19 && edge * 10 < 4 * n).then_some(m)
+}
+
 /// SAM's 256² logits over the whole capture, sampled up to `mw` × `mh`
 /// (bilinear), true where positive.
 fn upscale(logit: &[f32], mw: usize, mh: usize) -> Vec<bool> {
@@ -1064,6 +1134,22 @@ mod tests {
             }
         }
         assert!(find_cots(&img).is_empty());
+    }
+
+    #[test]
+    fn the_book_in_the_middle_is_pointed_out() {
+        let mut f = Fingers::load(&Fingers::default_dir()).unwrap();
+        let m = f.find_book(&scene()).unwrap().expect("the page is found");
+        let on = |x: u32, y: u32| m.get_pixel(x / S, y / S)[0] > 127;
+        for (x, y) in [(330, 230), (1270, 230), (1270, 970), (330, 970), (800, 600)] {
+            assert!(on(x, y), "({x}, {y}) is page");
+        }
+        for (x, y) in [(150, 800), (1450, 600), (800, 100), (800, 1100)] {
+            assert!(!on(x, y), "({x}, {y}) is table");
+        }
+        // An empty table has none.
+        let bare = RgbImage::from_pixel(1600, 1200, image::Rgb([20, 20, 22]));
+        assert!(f.find_book(&bare).unwrap().is_none());
     }
 
     #[test]

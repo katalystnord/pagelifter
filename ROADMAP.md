@@ -407,6 +407,26 @@ correction of every automatic step (visible, not hidden).
       covered); the surface's own colours are never a hand (light wood is
       skin-coloured). The dark-mat path is unchanged (22 shots identical).
       Synthetic: wood, mid-grey ramp, blue cloth found as on the mat.
+- [x] **Photos in a book painted out as taught holders** (2026-12-29, in 0.8.0
+      and 0.9.0): a taught holder's shaded side is a color of its own to the
+      finder, and an orange one's is brown, so wood in 4 photos of 11 shots
+      had holes. A patch wholly on the page now needs 5 % of the holder's
+      most vivid color too (wood: 0.00 on every shot). Also: a dark table of
+      its own color is known as such, so the page's blurred edge is no longer
+      taken for fingers.
+- [x] **The book pointed out by a model when in doubt** (2026-12-29, David's
+      idea): a lamp's reflection on a wooden table, white like paper and
+      touching the book, was taken for the page in 6 of 6 shots (0.8.0 and
+      0.9.0): one page of two, table in it, wood as "fingers". SAM 2.1, already
+      shipped for the finger cots, is asked for the thing round the middle of
+      the picture (4 points; one point alone often gave one page). Its mask
+      is rough (≈ 5 px at detection scale), so it only says where; the edge
+      is still traced by hue, at most 2 px beyond it. Asked only when the
+      first look is no page's shape (≈ 3 s), and it overrules only where the
+      two overlap by less than 85 %: hands also leave a doubt, and SAM leaves
+      them out. All 6 shots right, a cover's cast shadow no longer included,
+      17 older shots (dark mat, hands, cots) unchanged to the pixel.
+      PlotTracer's own models find figures and markers, not books.
 - [x] **Shaded paper on pale wood** (2026-12-29, "Nordiska träslag" on pale
       laminate, 5 real shots): the gutter's shadow and a table's gray bars
       were as bright as the wood, counted as table, and cut the spread in
@@ -417,7 +437,7 @@ correction of every automatic step (visible, not hidden).
       Lamp streaks under ≈ 16 mm are cut off. All 3 spreads right, the one on
       bamboo unchanged (within 7 px). When the first look finds next to
       nothing (a dark cover), the middle of the picture is the lesson and the
-      book a rectangle: ⚑ its cast shadow is still included (≈ 1 cm).
+      book a rectangle.
 - [x] **The outline corrected as a draft** (2026-12-29): moves are drawn at
       once, pages made on **Make the pages**; corners not put are looked for
       again from those that are (`refind`: the shape whose corners lie within

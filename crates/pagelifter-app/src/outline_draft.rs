@@ -129,7 +129,21 @@ impl PageLifterApp {
             .name("outline".into())
             .spawn(move || {
                 let found = image::open(&file).ok().and_then(|img| {
-                    pagelifter_pages::refind(&img.to_rgb8(), layout, rect.as_ref(), corners, put)
+                    let img = img.to_rgb8();
+                    let mut locate = || {
+                        use pagelifter_ai::fingers::Fingers;
+                        let mut f =
+                            Fingers::load(&Fingers::default_dir()).map_err(|e| format!("{e:#}"));
+                        process::find_book(f.as_mut().map_err(|e| e.clone()), &img)
+                    };
+                    pagelifter_pages::refind(
+                        &img,
+                        layout,
+                        rect.as_ref(),
+                        corners,
+                        put,
+                        Some(&mut locate),
+                    )
                 });
                 let _ = tx.send(found);
                 ctx.request_repaint();

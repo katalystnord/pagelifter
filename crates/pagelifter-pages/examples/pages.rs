@@ -4,6 +4,9 @@
 //! `PL_CALIB=calibration.json`: camera calibration. `PL_FINGERS=mask.png`:
 //! the fingers already known (and removed from CAPTURE), as from
 //! pagelifter-ai's finger removal; nothing is painted out then.
+//! `PL_HOLDERS=holders.json`: the taught holders, as the app keeps them.
+//! `PL_BOOK=mask.png`: where the book is, used when in doubt, as from
+//! pagelifter-ai's example `find_book`.
 use pagelifter_pages::{Layout, detect_full, flatten};
 
 fn main() -> anyhow::Result<()> {
@@ -27,7 +30,28 @@ fn main() -> anyhow::Result<()> {
         Err(_) => None,
     };
     let rect = cal.as_ref().map(|c| &c.rectify);
-    let s = detect_full(&img, layout, rect, &[], None, None, fingers.as_ref(), &[])?;
+    let holders: Vec<pagelifter_pages::Holder> = match std::env::var("PL_HOLDERS") {
+        Ok(f) => {
+            let v: serde_json::Value = serde_json::from_slice(&std::fs::read(f)?)?;
+            let list = v["list"].as_array().cloned().unwrap_or_default();
+            list.iter()
+                .map(|h| serde_json::from_value(h["holder"].clone()))
+                .collect::<Result<_, _>>()?
+        }
+        Err(_) => Vec::new(),
+    };
+    let mut locate = || Some(image::open(std::env::var("PL_BOOK").ok()?).ok()?.to_luma8());
+    let s = detect_full(
+        &img,
+        layout,
+        rect,
+        &holders,
+        None,
+        None,
+        fingers.as_ref(),
+        &[],
+        Some(&mut locate),
+    )?;
     eprintln!(
         "detect {:.2?}: angle {:.2}°, {} pages",
         t.elapsed(),

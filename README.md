@@ -75,7 +75,7 @@ PageLifter is a Rust workspace; each crate can be used on its own.
 | Crate | What it does |
 |---|---|
 | `pagelifter-pages` | Page geometry: finds the book on the mat, the spine and the page edges, flattens and crops each page. Image processing, no AI. |
-| `pagelifter-ai` | The AI models (ONNX): AADD page flattening, finger and finger-cot removal (SAM 2.1, MI-GAN, optionally LaMa). |
+| `pagelifter-ai` | The AI models (ONNX): AADD page flattening, the book pointed out when in doubt and finger-cot removal (SAM 2.1; MI-GAN, optionally LaMa). |
 | `pagelifter-ocr` | Text reading with PP-OCRv6 (ONNX) in 23 languages; text lines for levelling the page. |
 | `pagelifter-export` | Searchable PDF: the page image with an invisible text layer. |
 | `pagelifter-capture` | Cameras: webcams and document cameras (UVC), full-size stills, a scanner's button. |

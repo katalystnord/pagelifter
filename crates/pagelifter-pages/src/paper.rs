@@ -29,7 +29,7 @@ pub(crate) fn by_hue(rgb: &RgbImage, outside: &[u8], first: &[u8]) -> Option<Vec
     if (found as f32) < SEED_LEAST * (w * h) as f32 {
         return None;
     }
-    let m = grow(rgb, outside, first.to_vec())?;
+    let m = grow(rgb, outside, None, first.to_vec())?;
     page_shaped(&m, w, h).then_some(m)
 }
 
@@ -43,7 +43,11 @@ pub(crate) fn from_middle(rgb: &RgbImage, outside: &[u8]) -> Option<Vec<u8>> {
     let seed = (0..w * h)
         .map(|i| (mid(i % w, w) && mid(i / w, h)) as u8)
         .collect();
-    rectangle(&shaped(grow(rgb, outside, seed)?, outside, w, h)?, w, h)
+    rectangle(
+        &shaped(grow(rgb, outside, None, seed)?, outside, w, h)?,
+        w,
+        h,
+    )
 }
 
 /// The same, learned from inside the outline `q` (detection px) put by
@@ -63,10 +67,52 @@ pub(crate) fn from_outline(rgb: &RgbImage, outside: &[u8], q: &[[f32; 2]; 4]) ->
     let seed = (0..w * h)
         .map(|i| inside((i % w) as f32, (i / w) as f32) as u8)
         .collect();
-    shaped(grow(rgb, outside, seed)?, outside, w, h)
+    shaped(grow(rgb, outside, None, seed)?, outside, w, h)
 }
 
-fn grow(rgb: &RgbImage, outside: &[u8], mut m: Vec<u8>) -> Option<Vec<u8>> {
+/// The book's mask when a model has said roughly where it is (`at`): its
+/// edge is traced by hue, but only there. `first`: the first look's mask;
+/// `cover`: a closed book. None when `at` is not the shape of a book.
+pub(crate) fn located(
+    rgb: &RgbImage,
+    outside: &[u8],
+    first: &[u8],
+    at: &[u8],
+    cover: bool,
+) -> Option<Vec<u8>> {
+    let (w, h) = (rgb.width() as usize, rgb.height() as usize);
+    let at: Vec<u8> = at.iter().zip(outside).map(|(a, o)| a & (1 - o)).collect();
+    if !page_shaped(&at, w, h) {
+        return None;
+    }
+    if cover {
+        return rectangle(&at, w, h);
+    }
+    // The model's mask may have a bite out of it: closed first. Hardly any
+    // further than its edge, or a reflection there bends the page's.
+    let near = dilate(&erode(&dilate(&at, w, h, 25), w, h, 25), w, h, 2);
+    let mut m = grow(rgb, outside, Some(&near), at.clone())
+        .filter(|m| page_shaped(m, w, h) && overlap(m, &at) > 0.85)
+        .unwrap_or(at.clone());
+    // What the first look found and the model sees too belongs to it: print
+    // at the edge. (Not all inside the hull: a page's edge curves in, and a
+    // reflection fills the bay.)
+    for i in 0..w * h {
+        m[i] |= first[i] & at[i];
+    }
+    fill_holes(&mut m, w, h);
+    Some(m)
+}
+
+/// The area two masks share, of the area they cover together.
+pub(crate) fn overlap(a: &[u8], b: &[u8]) -> f32 {
+    let n = |f: fn(u8, u8) -> bool| a.iter().zip(b).filter(|(a, b)| f(**a, **b)).count() as f32;
+    n(|a, b| a & b != 0) / n(|a, b| a | b != 0).max(1.0)
+}
+
+/// `within`: the paper is looked for only there (the table is still learned
+/// from all of the rest).
+fn grow(rgb: &RgbImage, outside: &[u8], within: Option<&[u8]>, mut m: Vec<u8>) -> Option<Vec<u8>> {
     let (w, h) = (rgb.width() as usize, rgb.height() as usize);
     let bins = bins(rgb);
     let (bx, by) = ((w * 3 / 100).max(1), (h * 3 / 100).max(1));
@@ -89,7 +135,8 @@ fn grow(rgb: &RgbImage, outside: &[u8], mut m: Vec<u8>) -> Option<Vec<u8>> {
         let fg: Vec<u8> = score
             .iter()
             .zip(outside)
-            .map(|(&s, &o)| (s > 0.0 && o == 0) as u8)
+            .enumerate()
+            .map(|(i, (&s, &o))| (s > 0.0 && o == 0 && within.is_none_or(|v| v[i] != 0)) as u8)
             .collect();
         m = largest(&open(&fg, w, h, 2), w, h);
         fill_holes(&mut m, w, h);

@@ -439,7 +439,7 @@ struct Cached {
     checks: Vec<PageCheck>,
 }
 
-const ENGINE: &str = "pagelift-pages cylinder v6 + supports v3 + cloth step v1 + edge curve v1 + doc-ori + PP-OCRv6 tiny det/small rec + checks v1";
+const ENGINE: &str = "pagelift-pages cylinder v7 + supports v4 + cloth step v1 + edge curve v1 + doc-ori + PP-OCRv6 tiny det/small rec + checks v1";
 
 /// Turn a page only when the classifier is this sure (measured ≈ 0.90–0.93
 /// on real pages; text-free pages fall well below).
@@ -456,6 +456,21 @@ fn preview(img: &RgbImage) -> ColorImage {
         image::imageops::FilterType::Triangle,
     );
     ColorImage::from_rgb([s.width() as usize, s.height() as usize], s.as_raw())
+}
+
+/// Where the model sees the book on a capture; None (and a line in the log)
+/// when it cannot say.
+pub(crate) fn find_book(
+    model: Result<&mut Fingers, String>,
+    img: &RgbImage,
+) -> Option<image::GrayImage> {
+    match model.and_then(|f| f.find_book(img).map_err(|e| format!("{e:#}"))) {
+        Ok(m) => m,
+        Err(e) => {
+            log::warn!("the book could not be looked for with AI: {e}");
+            None
+        }
+    }
 }
 
 /// Making pages takes every core for seconds: this thread, and those it
@@ -710,6 +725,14 @@ fn run(
     let (images, geometry, note) = if as_shot {
         (vec![img], None, None)
     } else {
+        // The book pointed out by the same model as the fingers', should
+        // color and brightness leave it in doubt (it takes seconds).
+        let mut locate = || {
+            let f = fingers.get_or_insert_with(|| {
+                Fingers::load(&Fingers::default_dir()).map_err(|e| format!("{e:#}"))
+            });
+            find_book(f.as_mut().map_err(|e| e.clone()), &img)
+        };
         match pagelifter_pages::detect_full(
             &img,
             job.layout,
@@ -719,6 +742,7 @@ fn run(
             job.outline.as_ref(),
             finger_mask.as_ref(),
             &text,
+            Some(&mut locate),
         ) {
             Ok(s) => {
                 // Removed with AI: nothing left to paint over.
